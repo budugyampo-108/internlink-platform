@@ -1,3 +1,5 @@
+@import "leaflet/dist/leaflet.css";
+
 /* ───────── Design tokens (WCAG AA contrast verified for text/background pairs) ───────── */
 :root {
   --bg: #f6f7fb;

@@ -1,14 +1,23 @@
 'use client';
+import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
-import {
-  AdvancedMarker,
-  APIProvider,
-  Map,
-  Pin,
-  useMap,
-  useMapsLibrary,
-} from '@vis.gl/react-google-maps';
 import { api, ApiError } from '@/lib/client';
+
+// Dynamically load Leaflet picker client-side only (prevents window SSR errors)
+const LeafletLocationPicker = dynamic(
+  () => import('@/components/map/LeafletLocationPicker'),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        className="skeleton"
+        style={{ height: 320, width: '100%', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      >
+        <span className="muted">Loading free map location picker (OpenStreetMap)…</span>
+      </div>
+    ),
+  },
+);
 
 type Company = {
   id: string;
@@ -29,66 +38,6 @@ type Company = {
 
 type LatLng = { lat: number; lng: number };
 const DEFAULT_CENTER: LatLng = { lat: 5.6037, lng: -0.187 }; // Accra
-const MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? '';
-
-function RecenterController({ to }: { to: LatLng }) {
-  const map = useMap();
-  useEffect(() => {
-    map?.panTo(to);
-  }, [map, to]);
-  return null;
-}
-
-function MapSearchBox({ onFound }: { onFound: (loc: LatLng) => void }) {
-  const geocoding = useMapsLibrary('geocoding');
-  const [query, setQuery] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function search(e: React.FormEvent) {
-    e.preventDefault();
-    if (!query.trim()) return;
-    setBusy(true);
-    try {
-      if (geocoding) {
-        const geocoder = new geocoding.Geocoder();
-        const { results } = await geocoder.geocode({ address: query.trim() + ', Ghana' });
-        if (results[0]?.geometry.location) {
-          onFound({
-            lat: results[0].geometry.location.lat(),
-            lng: results[0].geometry.location.lng(),
-          });
-        }
-      } else {
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query.trim() + ', Ghana')}`,
-        );
-        const data = await res.json();
-        if (data && data[0]) {
-          onFound({ lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) });
-        }
-      }
-    } catch {
-      // ignore
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="row" style={{ gap: '.4rem', marginBottom: '.5rem' }}>
-      <input
-        className="input"
-        style={{ flex: 1 }}
-        placeholder="🔍 Search area or landmark in Ghana to move map (e.g. Airport Residential, Spintex)"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      <button type="button" className="btn" onClick={search} disabled={busy}>
-        {busy ? 'Finding…' : 'Search Map'}
-      </button>
-    </div>
-  );
-}
 
 export default function CompanyProfilePage() {
   const [loading, setLoading] = useState(true);
@@ -231,7 +180,7 @@ export default function CompanyProfilePage() {
 
       {!isLocationConfigured && (
         <div className="alert warn" role="alert">
-          <strong>Location required:</strong> Please fill in your address, GhanaPost GPS / digital address, and set your location on the map below.
+          <strong>Location required:</strong> Please fill in your physical address, GhanaPost GPS / digital address, and set your location on the map below.
         </div>
       )}
 
@@ -301,51 +250,20 @@ export default function CompanyProfilePage() {
           <span className="hint">Must match format like GA-123-4567 or AK-039-1234</span>
         </div>
 
-        {/* Interactive Map Picker */}
+        {/* Free Leaflet & OpenStreetMap Location Picker */}
         <div style={{ marginTop: '.5rem' }}>
           <label style={{ fontWeight: 600, display: 'block', marginBottom: '.3rem' }}>
-            Pin Location on Map (Drag marker or click map to position exact office)
+            Interactive Map Location Picker (OpenStreetMap)
           </label>
-
-          {MAPS_KEY ? (
-            <APIProvider apiKey={MAPS_KEY} libraries={['marker', 'geocoding', 'places']}>
-              <MapSearchBox onFound={(loc) => setCoordinates(loc.lat, loc.lng)} />
-              <div style={{ height: 320, borderRadius: 8, overflow: 'hidden', border: '1px solid var(--border)' }}>
-                <Map
-                  defaultCenter={currentPin}
-                  defaultZoom={13}
-                  mapId={process.env.NEXT_PUBLIC_GOOGLE_MAP_ID ?? 'DEMO_MAP_ID'}
-                  gestureHandling="greedy"
-                  onClick={(e) => {
-                    if (e.detail.latLng) {
-                      setCoordinates(e.detail.latLng.lat, e.detail.latLng.lng);
-                    }
-                  }}
-                >
-                  <RecenterController to={currentPin} />
-                  <AdvancedMarker
-                    position={currentPin}
-                    draggable
-                    title="Drag to your exact organization building"
-                    onDragEnd={(e) => {
-                      if (e.latLng) {
-                        setCoordinates(e.latLng.lat(), e.latLng.lng());
-                      }
-                    }}
-                  >
-                    <Pin background="#16a34a" borderColor="#14532d" glyphColor="#ffffff" scale={1.2} />
-                  </AdvancedMarker>
-                </Map>
-              </div>
-            </APIProvider>
-          ) : (
-            <p className="hint">Google Maps key not configured. You can use current GPS location or presets below.</p>
-          )}
+          <LeafletLocationPicker
+            initialPosition={currentPin}
+            onChange={(loc) => setCoordinates(loc.lat, loc.lng)}
+          />
         </div>
 
         <div className="row" style={{ alignItems: 'flex-start', marginTop: '.5rem' }}>
           <div className="field" style={{ flex: 1 }}>
-            <label htmlFor="lat">Latitude (Auto-obtained)</label>
+            <label htmlFor="lat">Latitude (Auto-obtained from map)</label>
             <input
               id="lat"
               className="input"
@@ -358,7 +276,7 @@ export default function CompanyProfilePage() {
             />
           </div>
           <div className="field" style={{ flex: 1 }}>
-            <label htmlFor="lng">Longitude (Auto-obtained)</label>
+            <label htmlFor="lng">Longitude (Auto-obtained from map)</label>
             <input
               id="lng"
               className="input"

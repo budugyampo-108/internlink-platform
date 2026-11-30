@@ -1,112 +1,28 @@
 'use client';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  AdvancedMarker,
-  APIProvider,
-  InfoWindow,
-  Map,
-  Pin,
-  useMap,
-  useMapsLibrary,
-} from '@vis.gl/react-google-maps';
 import { api } from '@/lib/client';
+import type { Organization } from '@/components/map/LeafletIndustryMap';
 
-type Opportunity = {
-  id: string;
-  title: string;
-  departmentName: string;
-  slotsLeft: number;
-  requiredSkills: string[];
-  availableFrom: string;
-  availableTo: string;
-};
-
-type Organization = {
-  id: string;
-  name: string;
-  overview: string;
-  industry: string;
-  address: string;
-  digitalAddress: string;
-  phone: string;
-  website: string | null;
-  lat: number;
-  lng: number;
-  verificationStatus: string;
-  distanceKm: number | null;
-  totalSlotsAvailable: number;
-  vacancies: Opportunity[];
-};
+// Dynamically load Leaflet map on client-side only (prevents window SSR errors)
+const LeafletIndustryMap = dynamic(
+  () => import('@/components/map/LeafletIndustryMap'),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        className="skeleton"
+        style={{ width: '100%', minHeight: 480, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+      >
+        <span className="muted">Loading free interactive map (OpenStreetMap)…</span>
+      </div>
+    ),
+  },
+);
 
 type LatLng = { lat: number; lng: number };
-
 const DEFAULT_GHANA_CENTER: LatLng = { lat: 5.6037, lng: -0.187 }; // Accra, Ghana
-const MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? '';
-
-function RecenterController({ to }: { to: LatLng }) {
-  const map = useMap();
-  useEffect(() => {
-    map?.panTo(to);
-  }, [map, to]);
-  return null;
-}
-
-function PlaceSearchBox({ onFound, onError }: { onFound: (p: LatLng) => void; onError: (m: string) => void }) {
-  const geocoding = useMapsLibrary('geocoding');
-  const [text, setText] = useState('');
-  const [searching, setSearching] = useState(false);
-
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    if (!text.trim() || text.trim().length < 2) return;
-    setSearching(true);
-    try {
-      if (!geocoding) {
-        // Fallback to nominatim if geocoding library not loaded
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(text.trim() + ', Ghana')}`,
-        );
-        const data = await res.json();
-        if (data && data[0]) {
-          onFound({ lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) });
-        } else {
-          onError('Could not find that location. Try another town, region, or landmark in Ghana.');
-        }
-        return;
-      }
-
-      const geocoder = new geocoding.Geocoder();
-      const { results } = await geocoder.geocode({ address: text.trim() + ', Ghana' });
-      const loc = results[0]?.geometry.location;
-      if (loc) {
-        onFound({ lat: loc.lat(), lng: loc.lng() });
-      } else {
-        onError('Could not find that town or place. Try searching with a landmark name.');
-      }
-    } catch {
-      onError('Place search failed. You can also drag the pin on the map.');
-    } finally {
-      setSearching(false);
-    }
-  }
-
-  return (
-    <form onSubmit={handleSearch} className="row" role="search" aria-label="Search town or landmark in Ghana">
-      <input
-        className="input"
-        style={{ flex: 1, minWidth: 180 }}
-        placeholder="🔍 Search town, region or landmark (e.g. Kumasi, Osu, Takoradi)"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        maxLength={120}
-      />
-      <button className="btn" disabled={searching}>
-        {searching ? 'Searching…' : 'Locate on Map'}
-      </button>
-    </form>
-  );
-}
 
 export function VacancyExplorer() {
   const [userLocation, setUserLocation] = useState<LatLng | null>(null);
@@ -122,7 +38,11 @@ export function VacancyExplorer() {
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [tab, setTab] = useState<'map' | 'list'>('map');
 
-  // Request browser geolocation automatically on component mount
+  // Place search state
+  const [placeQuery, setPlaceQuery] = useState('');
+  const [searchingPlace, setSearchingPlace] = useState(false);
+
+  // Automatically request browser geolocation on mount
   useEffect(() => {
     if ('geolocation' in navigator) {
       navigator.geolocation.getCurrentPosition(
@@ -131,13 +51,13 @@ export function VacancyExplorer() {
           setUserLocation(loc);
           setCenter(loc);
           setPinned(true);
-          setGeoMsg('📍 Centered on your current location.');
+          setGeoMsg('📍 Centered on your current GPS location.');
         },
         (err) => {
           if (err.code === err.PERMISSION_DENIED) {
-            setGeoMsg('Location access was denied. You can search for your town or click the map to set your position.');
+            setGeoMsg('Location access permission was denied. You can search any town in Ghana or tap the map to set your position.');
           } else {
-            setGeoMsg('Unable to retrieve your current location. Tap the map or search a town to position yourself.');
+            setGeoMsg('Unable to retrieve current location. Use the search box or tap the map to position yourself.');
           }
         },
         { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
@@ -174,7 +94,7 @@ export function VacancyExplorer() {
         setCategories(data.categories);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load organizations');
+      setError(err instanceof Error ? err.message : 'Could not load organizations from database');
       setOrganizations([]);
     }
   }, [center, pinned, radius, searchQuery, selectedIndustry]);
@@ -189,7 +109,7 @@ export function VacancyExplorer() {
     if (userLocation) {
       setCenter(userLocation);
       setPinned(true);
-      setGeoMsg('📍 Centered back on your current location.');
+      setGeoMsg('📍 Centered back on your current GPS location.');
       return;
     }
 
@@ -204,24 +124,52 @@ export function VacancyExplorer() {
         setUserLocation(loc);
         setCenter(loc);
         setPinned(true);
-        setGeoMsg('📍 Centered on your current location.');
+        setGeoMsg('📍 Centered on your current GPS location.');
       },
       (err) => {
         setGeoMsg(
           err.code === err.PERMISSION_DENIED
-            ? 'Location permission was denied in your browser.'
-            : 'Unable to get location. Search a town or click the map.',
+            ? 'Location permission was denied in your browser settings.'
+            : 'Unable to retrieve location. Search a town or click the map.',
         );
       },
     );
+  }
+
+  // Free OpenStreetMap place search
+  async function handlePlaceSearch(e: React.FormEvent) {
+    e.preventDefault();
+    if (!placeQuery.trim() || placeQuery.trim().length < 2) return;
+    setSearchingPlace(true);
+    setGeoMsg('');
+
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(placeQuery.trim() + ', Ghana')}&limit=1`,
+        { headers: { 'Accept-Language': 'en' } },
+      );
+      const data = await res.json();
+      if (data && data[0]) {
+        const loc = { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+        setCenter(loc);
+        setPinned(true);
+        setGeoMsg(`📍 Located ${data[0].display_name.split(',')[0]} on map.`);
+      } else {
+        setGeoMsg('Could not find that town. Try another landmark or region in Ghana.');
+      }
+    } catch {
+      setGeoMsg('Search service busy. You can click on the map directly to position yourself.');
+    } finally {
+      setSearchingPlace(false);
+    }
   }
 
   function getDirectionsUrl(org: Organization) {
     const origin = pinned ? `${center.lat},${center.lng}` : '';
     const destination = `${org.lat},${org.lng}`;
     return origin
-      ? `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}`
-      : `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
+      ? `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${origin.replace(',', '%2C')}%3B${destination.replace(',', '%2C')}`
+      : `https://www.openstreetmap.org/search?query=${encodeURIComponent(org.name + ' ' + org.address)}`;
   }
 
   const listPane = (
@@ -260,6 +208,7 @@ export function VacancyExplorer() {
             onClick={() => {
               setSelectedOrgId(org.id);
               setCenter({ lat: org.lat, lng: org.lng });
+              setTab('map');
             }}
           >
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -305,7 +254,7 @@ export function VacancyExplorer() {
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  🗺 Get Directions ↗
+                  🗺 Get Directions (OSM) ↗
                 </a>
               </div>
 
@@ -389,7 +338,7 @@ export function VacancyExplorer() {
           <input
             className="input"
             style={{ flex: 1, minWidth: 160 }}
-            placeholder="Search by organization name, town, or skills..."
+            placeholder="Search organizations or skills..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Search organizations"
@@ -397,19 +346,27 @@ export function VacancyExplorer() {
           />
         </div>
 
+        {/* Free Town / Landmark Geocoding Search */}
+        <form onSubmit={handlePlaceSearch} className="row" style={{ gap: '.4rem' }}>
+          <input
+            className="input"
+            style={{ flex: 1 }}
+            placeholder="🔍 Search town or region in Ghana (e.g. Kumasi, Osu, Takoradi, Tamale)..."
+            value={placeQuery}
+            onChange={(e) => setPlaceQuery(e.target.value)}
+          />
+          <button type="submit" className="btn" disabled={searchingPlace}>
+            {searchingPlace ? 'Locating…' : 'Locate Town'}
+          </button>
+        </form>
+
         {geoMsg && <div className="alert info" role="status">{geoMsg}</div>}
         {!pinned && (
           <p className="hint" style={{ margin: 0 }}>
-            Showing verified internship providers across Ghana. Click on the map or use the search box to locate your town and sort by distance.
+            Showing verified internship organizations across Ghana. Tap the map or search a town to position yourself and calculate distances.
           </p>
         )}
       </div>
-
-      {!MAPS_KEY && (
-        <div className="alert warn">
-          <strong>Google Maps API key not detected:</strong> Add <code>NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> to your environment variables to enable the interactive map. The nearby organizations list and directions links below continue to work in full.
-        </div>
-      )}
 
       {/* Tabs for Mobile View */}
       <div className="tabs" role="tablist" aria-label="View toggle">
@@ -419,7 +376,7 @@ export function VacancyExplorer() {
           className={`btn ${tab === 'map' ? 'btn-primary' : ''}`}
           onClick={() => setTab('map')}
         >
-          🗺 Interactive Map
+          🗺 Interactive Map (OpenStreetMap)
         </button>
         <button
           role="tab"
@@ -438,151 +395,22 @@ export function VacancyExplorer() {
           {listPane}
         </div>
 
-        {/* Map Pane */}
+        {/* Map Pane with Leaflet & OpenStreetMap */}
         <div className="stack" data-hidden={tab === 'list'} id="map-pane">
-          {MAPS_KEY ? (
-            <APIProvider apiKey={MAPS_KEY} libraries={['marker', 'geocoding', 'places']}>
-              <PlaceSearchBox
-                onFound={(p) => {
-                  setCenter(p);
-                  setPinned(true);
-                }}
-                onError={setGeoMsg}
-              />
-
-              <div className="map-box" style={{ minHeight: 460, borderRadius: 12, overflow: 'hidden' }}>
-                <Map
-                  defaultCenter={DEFAULT_GHANA_CENTER}
-                  defaultZoom={11}
-                  mapId={process.env.NEXT_PUBLIC_GOOGLE_MAP_ID ?? 'DEMO_MAP_ID'}
-                  gestureHandling="greedy"
-                  onClick={(e) => {
-                    if (e.detail.latLng) {
-                      setCenter(e.detail.latLng);
-                      setPinned(true);
-                    }
-                  }}
-                >
-                  <RecenterController to={center} />
-
-                  {/* Student's Current Location Marker */}
-                  {pinned && (
-                    <AdvancedMarker
-                      position={center}
-                      draggable
-                      title="Your Position (drag to adjust search center)"
-                      onDragEnd={(e) => {
-                        if (e.latLng) {
-                          setCenter({ lat: e.latLng.lat(), lng: e.latLng.lng() });
-                        }
-                      }}
-                    >
-                      <Pin background="#2563eb" borderColor="#1e3a8a" glyphColor="#ffffff" scale={1.2} />
-                    </AdvancedMarker>
-                  )}
-
-                  {/* Registered Organization Markers */}
-                  {organizations?.map((org) => {
-                    const isSelected = org.id === selectedOrgId;
-                    return (
-                      <AdvancedMarker
-                        key={org.id}
-                        position={{ lat: org.lat, lng: org.lng }}
-                        title={`${org.name} (${org.industry})`}
-                        onClick={() => setSelectedOrgId(org.id)}
-                      >
-                        <Pin
-                          background={isSelected ? '#16a34a' : '#d97706'}
-                          borderColor={isSelected ? '#14532d' : '#78350f'}
-                          glyphColor="#ffffff"
-                          scale={isSelected ? 1.3 : 1.0}
-                        />
-                      </AdvancedMarker>
-                    );
-                  })}
-
-                  {/* InfoWindow for selected organization */}
-                  {selectedOrg && (
-                    <InfoWindow
-                      position={{ lat: selectedOrg.lat, lng: selectedOrg.lng }}
-                      pixelOffset={[0, -38]}
-                      onCloseClick={() => setSelectedOrgId(null)}
-                    >
-                      <div style={{ maxWidth: 280, color: '#0f172a', padding: '4px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '2px' }}>
-                          <strong style={{ fontSize: '14px' }}>{selectedOrg.name}</strong>
-                          <span style={{ color: '#16a34a', fontSize: '11px', fontWeight: 600 }}>✓ Verified</span>
-                        </div>
-                        <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
-                          {selectedOrg.industry}
-                        </div>
-                        <div style={{ fontSize: '11px', marginBottom: '4px' }}>
-                          📍 {selectedOrg.address}
-                        </div>
-                        {selectedOrg.distanceKm !== null && (
-                          <div style={{ fontSize: '12px', fontWeight: 600, color: '#2563eb', marginBottom: '6px' }}>
-                            {selectedOrg.distanceKm} km away
-                          </div>
-                        )}
-                        <div style={{ fontSize: '11px', marginBottom: '8px' }}>
-                          Slots: <strong>{selectedOrg.totalSlotsAvailable} available</strong> ({selectedOrg.vacancies.length} role(s))
-                        </div>
-
-                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                          <a
-                            href={getDirectionsUrl(selectedOrg)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{
-                              display: 'inline-block',
-                              padding: '4px 8px',
-                              background: '#f1f5f9',
-                              borderRadius: '4px',
-                              fontSize: '11px',
-                              textDecoration: 'none',
-                              color: '#1e293b',
-                              fontWeight: 500,
-                            }}
-                          >
-                            🗺 Get Directions
-                          </a>
-                          {selectedOrg.vacancies[0] && (
-                            <Link
-                              href={`/student/apply/${selectedOrg.vacancies[0].id}`}
-                              style={{
-                                display: 'inline-block',
-                                padding: '4px 8px',
-                                background: '#16a34a',
-                                borderRadius: '4px',
-                                fontSize: '11px',
-                                textDecoration: 'none',
-                                color: '#ffffff',
-                                fontWeight: 500,
-                              }}
-                            >
-                              Apply Now →
-                            </Link>
-                          )}
-                        </div>
-                      </div>
-                    </InfoWindow>
-                  )}
-                </Map>
-              </div>
-            </APIProvider>
-          ) : (
-            <div className="card" style={{ padding: '2rem', textAlign: 'center' }}>
-              <h3>Interactive Map Ready</h3>
-              <p className="muted">
-                Add your Google Maps API key (<code>NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code>) to display the live Google Map.
-              </p>
-              <div style={{ marginTop: '1rem' }}>
-                <button className="btn btn-primary" onClick={() => setTab('list')}>
-                  View Nearby Organizations List ({organizations?.length ?? 0})
-                </button>
-              </div>
-            </div>
-          )}
+          <div style={{ minHeight: 480, height: '560px', width: '100%' }}>
+            <LeafletIndustryMap
+              center={center}
+              userLocation={pinned ? center : null}
+              organizations={organizations || []}
+              selectedOrgId={selectedOrgId}
+              onSelectOrg={(id) => setSelectedOrgId(id)}
+              onLocationPick={(loc) => {
+                setCenter(loc);
+                setPinned(true);
+                setGeoMsg('📍 Search center moved to selected map location.');
+              }}
+            />
+          </div>
         </div>
       </div>
     </div>
