@@ -9,6 +9,7 @@ import { HttpError, ok, readJson, route } from '@/lib/http';
 import { requireSession } from '@/lib/auth';
 import { loadParticipantApplication } from '@/lib/access';
 import { audit } from '@/lib/audit';
+import { createNotification } from '@/lib/notifications';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -19,7 +20,7 @@ export const GET = route<{ applicationId: string }>(async (req, { params }) => {
 
   const e = await prisma.evaluation.findUnique({
     where: { applicationId: app.id },
-    include: { application: false },
+    include: { universitySubmission: true },
   });
   if (!e) return ok({ evaluation: null, applicationStatus: app.status });
 
@@ -28,7 +29,6 @@ export const GET = route<{ applicationId: string }>(async (req, { params }) => {
     submittedByName = (await prisma.user.findUnique({ where: { id: e.submittedById }, select: { fullName: true } }))?.fullName ?? null;
   }
 
-  // Tamper-evidence: recompute the hash from stored values and compare.
   let integrity: 'ok' | 'mismatch' | 'n/a' = 'n/a';
   if (e.status === 'SUBMITTED' && e.scores && e.remarks !== null && e.submittedAt && e.submittedById && e.contentHash) {
     const expected = sha256(
@@ -53,7 +53,6 @@ export const GET = route<{ applicationId: string }>(async (req, { params }) => {
       locked: e.status === 'SUBMITTED',
       requestedAt: e.requestedAt,
       formDocId: e.formDocId,
-      // Result fields are only present after HR submission — same payload for student & HR.
       scores: e.scores,
       remarks: e.remarks,
       recommend: e.recommend,
@@ -62,27 +61,23 @@ export const GET = route<{ applicationId: string }>(async (req, { params }) => {
       submittedByName,
       contentHash: e.contentHash,
       integrity,
+      universitySubmission: e.universitySubmission,
     },
   });
 });
 
-/* ───────────────────────── WRITE ─────────────────────────
-   STUDENT → may only swap the form file, and only while REQUESTED.
-   COMPANY → may submit exactly once (REQUESTED → SUBMITTED). After that: 409 for everyone.
-   Three independent layers: (1) role check here, (2) status-conditional UPDATE, (3) DB trigger. */
+/* ───────────────────────── WRITE ───────────────────────── */
 export const PATCH = route<{ applicationId: string }>(async (req, { params }) => {
   const s = await requireSession(req);
-  const app = await loadParticipantApplication(params.applicationId, s); // 404 for non-participants
+  const app = await loadParticipantApplication(params.applicationId, s);
 
-  /* ── Student path ── */
   if (s.role === 'STUDENT') {
-    // `.strict()` → any attempt to send scores/remarks/status/submittedAt/etc. is a 400, never silently ignored.
     const { formDocId } = await readJson(req, studentEvaluationRequestSchema);
     const doc = await prisma.document.findFirst({ where: { id: formDocId, ownerId: s.userId, kind: 'EVAL_FORM' } });
     if (!doc) throw new HttpError(400, 'Invalid evaluation form file', 'VALIDATION');
 
     const r = await prisma.evaluation.updateMany({
-      where: { applicationId: app.id, status: 'REQUESTED' }, // zero rows match once SUBMITTED
+      where: { applicationId: app.id, status: 'REQUESTED' },
       data: { formDocId },
     });
     if (r.count === 0) throw new HttpError(409, 'This evaluation can no longer be changed', 'EVALUATION_LOCKED');
@@ -90,7 +85,6 @@ export const PATCH = route<{ applicationId: string }>(async (req, { params }) =>
     return ok({ updated: true });
   }
 
-  /* ── Company (HR / supervisor) path ── */
   const body = await readJson(req, evaluationSubmitSchema);
 
   if (body.responseDocId) {
@@ -112,7 +106,6 @@ export const PATCH = route<{ applicationId: string }>(async (req, { params }) =>
   );
 
   const submitted = await prisma.$transaction(async (tx) => {
-    // Status-conditional UPDATE: only a REQUESTED row can match. A second submit matches 0 rows.
     const r = await tx.evaluation.updateMany({
       where: { applicationId: app.id, status: 'REQUESTED' },
       data: {
@@ -135,7 +128,13 @@ export const PATCH = route<{ applicationId: string }>(async (req, { params }) =>
     return { submittedAt, contentHash };
   });
 
+  await createNotification({
+    userId: app.studentId,
+    type: 'EVALUATION_SUBMITTED',
+    title: `Evaluation Completed: ${app.vacancy.company.name}`,
+    body: `${app.vacancy.company.name} HR has completed and sealed your evaluation report. Preview, download it, and submit your copy to university records.`,
+    link: '/student/evaluations',
+  });
+
   return ok({ submitted: true, ...submitted });
 });
-
-// Deliberately NO PUT / DELETE handlers: Next.js answers 405 for them.

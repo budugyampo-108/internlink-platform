@@ -167,7 +167,7 @@ export default function CompanyVacanciesPage() {
   const isLocationConfigured = company?.lat !== null && company?.lng !== null && company?.address && company?.phone;
 
   return (
-    <div className="stack">
+    <div className="stack" id="post">
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h1 style={{ fontSize: '1.6rem' }}>Departments &amp; Vacancies</h1>

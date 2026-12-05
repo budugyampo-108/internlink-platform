@@ -1,0 +1,272 @@
+'use client';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { api, fmtDate } from '@/lib/client';
+
+type Notification = {
+  id: string;
+  title: string;
+  body: string;
+  link: string;
+  isRead: boolean;
+  createdAt: string;
+};
+
+type Dashboard = {
+  company: {
+    id: string;
+    name: string;
+    logoUrl: string | null;
+    industry: string;
+    publicationStatus: string;
+    city: string;
+    region: string;
+    publishedAt: string | null;
+  };
+  completeness: {
+    percentage: number;
+    completedCount: number;
+    totalCount: number;
+    missingFields: { key: string; label: string }[];
+    isComplete: boolean;
+  };
+  counts: {
+    totalOpportunities: number;
+    totalApplications: number;
+    pendingApplications: number;
+    shortlistedStudents: number;
+    acceptedStudents: number;
+    activeInterns: number;
+    completedInternships: number;
+    pendingEvaluations: number;
+    pendingWeeklyReports: number;
+  };
+  notifications: Notification[];
+  unreadNotifications: number;
+  recentLogs: { id: string; action: string; entity: string; createdAt: string }[];
+};
+
+type ApplicationRow = {
+  id: string;
+  status: string;
+  updatedAt: string;
+  vacancy: { title: string; department: { name: string } };
+  student: { fullName: string; student: { program: string; level: number } | null };
+};
+
+const STATUS_BADGE: Record<string, string> = {
+  DRAFT: 'warn',
+  SUBMITTED: '',
+  REVIEWING: '',
+  SHORTLISTED: 'ok',
+  ACCEPTED: 'ok',
+  REJECTED: 'danger',
+  WITHDRAWN: 'danger',
+  COMPLETED: 'lock',
+};
+
+const pretty = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
+
+export function CompanyDashboard() {
+  const [data, setData] = useState<Dashboard | null>(null);
+  const [applications, setApplications] = useState<ApplicationRow[]>([]);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    Promise.all([
+      api<Dashboard>('/api/company/dashboard'),
+      api<{ applications: ApplicationRow[] }>('/api/applications'),
+    ])
+      .then(([d, a]) => {
+        setData(d);
+        setApplications(a.applications);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : 'Could not load dashboard'));
+  }, []);
+
+  if (error) return <div className="alert error" role="alert">{error}</div>;
+  if (!data) {
+    return (
+      <div className="stack" aria-busy="true">
+        <div className="skeleton" style={{ height: 110 }} />
+        <div className="stats-grid">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 88 }} />)}
+        </div>
+        <div className="skeleton" style={{ height: 260 }} />
+      </div>
+    );
+  }
+
+  const { company, completeness, counts, notifications, recentLogs } = data;
+  const active = applications.filter((a) => a.status === 'ACCEPTED').length;
+  const progress = counts.totalApplications > 0 ? Math.min(100, 20 + counts.totalApplications * 8) : 20;
+
+  return (
+    <div className="stack">
+      <section className="card">
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="row" style={{ gap: '1rem', alignItems: 'center' }}>
+            {company.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={company.logoUrl} alt={company.name} width={64} height={64} style={{ borderRadius: 12, objectFit: 'cover', border: '1px solid var(--line)' }} />
+            ) : (
+              <div aria-hidden style={{ width: 64, height: 64, borderRadius: 12, background: 'var(--brand-soft)', color: 'var(--brand)', display: 'grid', placeItems: 'center', fontSize: '1.5rem', fontWeight: 800 }}>
+                {company.name.charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div>
+              <h1 style={{ fontSize: '1.5rem', margin: 0 }}>{company.name}</h1>
+              <p className="muted small" style={{ margin: '.2rem 0 0' }}>
+                {company.industry} · {[company.city, company.region].filter(Boolean).join(', ') || 'Ghana'}
+              </p>
+              <div className="row" style={{ gap: '.4rem', marginTop: '.35rem' }}>
+                <span className={`badge ${company.publicationStatus === 'PUBLISHED' ? 'ok' : 'warn'}`}>
+                  {company.publicationStatus === 'PUBLISHED' ? '✓ Published' : pretty(company.publicationStatus)}
+                </span>
+                {active > 0 && <span className="badge lock">{active} active intern(s)</span>}
+              </div>
+            </div>
+          </div>
+
+          <div className="row" style={{ gap: '.5rem' }}>
+            <Link href="/company/profile" className="btn">Edit Profile</Link>
+            <Link href="/company/review" className="btn btn-primary">Review &amp; Publish</Link>
+          </div>
+        </div>
+
+        <div style={{ marginTop: '1rem' }}>
+          <div className="row small" style={{ justifyContent: 'space-between', marginBottom: '.35rem' }}>
+            <strong>Organization profile completeness</strong>
+            <span className="muted">{completeness.percentage}% ({completeness.completedCount}/{completeness.totalCount})</span>
+          </div>
+          <div className="progress-bar" role="progressbar" aria-valuenow={completeness.percentage} aria-valuemin={0} aria-valuemax={100}>
+            <div className="progress-fill" style={{ width: `${completeness.percentage}%` }} />
+          </div>
+          {!completeness.isComplete && (
+            <div className="alert warn" style={{ marginTop: '.75rem' }}>
+              <strong>Complete your profile to publish and attract students.</strong>
+              <div className="small" style={{ marginTop: '.25rem' }}>
+                Missing: {completeness.missingFields.map((f) => f.label).join(' · ')}
+              </div>
+              <div style={{ marginTop: '.5rem' }}>
+                <Link href="/company/profile" className="btn">Complete profile →</Link>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="stats-grid" aria-label="Internship programme statistics">
+        <div className="stat-card"><div className="stat-label">Opportunities</div><div className="stat-val">{counts.totalOpportunities}</div></div>
+        <div className="stat-card"><div className="stat-label">Applications</div><div className="stat-val">{counts.totalApplications}</div></div>
+        <div className="stat-card"><div className="stat-label">Pending Review</div><div className="stat-val" style={{ color: 'var(--warn)' }}>{counts.pendingApplications}</div></div>
+        <div className="stat-card"><div className="stat-label">Shortlisted</div><div className="stat-val" style={{ color: 'var(--brand)' }}>{counts.shortlistedStudents}</div></div>
+        <div className="stat-card"><div className="stat-label">Active Interns</div><div className="stat-val" style={{ color: 'var(--ok)' }}>{counts.activeInterns}</div></div>
+        <div className="stat-card"><div className="stat-label">Completed</div><div className="stat-val">{counts.completedInternships}</div></div>
+        <div className="stat-card"><div className="stat-label">Pending Evaluations</div><div className="stat-val" style={{ color: 'var(--warn)' }}>{counts.pendingEvaluations}</div></div>
+        <div className="stat-card"><div className="stat-label">Pending Reports</div><div className="stat-val" style={{ color: 'var(--warn)' }}>{counts.pendingWeeklyReports}</div></div>
+      </section>
+
+      <div className="grid-2">
+        <section className="card stack">
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <h2 style={{ fontSize: '1.15rem', margin: 0 }}>Recent Applications</h2>
+            <Link href="/company/applications" className="small">View all →</Link>
+          </div>
+          {applications.length === 0 ? (
+            <div className="empty">
+              <h3>No applications yet</h3>
+              <p>Publish an internship opportunity so students can apply.</p>
+              <Link href="/company/vacancies" className="btn btn-primary">Post an opportunity</Link>
+            </div>
+          ) : (
+            <div className="stack" style={{ gap: '.55rem' }}>
+              {applications.slice(0, 6).map((a) => (
+                <Link
+                  key={a.id}
+                  href={`/company/applications/${a.id}`}
+                  className="row"
+                  style={{ justifyContent: 'space-between', padding: '.6rem .75rem', border: '1px solid var(--line)', borderRadius: 10, textDecoration: 'none', color: 'inherit' }}
+                >
+                  <div>
+                    <strong className="small">{a.student.fullName}</strong>
+                    <div className="hint">{a.vacancy.title} · {a.vacancy.department.name}</div>
+                    <div className="hint">{a.student.student ? `${a.student.student.program} · Level ${a.student.student.level}` : 'Student'}</div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <span className={`badge ${STATUS_BADGE[a.status] ?? ''}`}>{pretty(a.status)}</span>
+                    <div className="hint" style={{ marginTop: '.25rem' }}>{fmtDate(a.updatedAt)}</div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="stack">
+          <div className="card stack">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <h2 style={{ fontSize: '1.15rem', margin: 0 }}>Notifications</h2>
+              <Link href="/company/notifications" className="small">View all →</Link>
+            </div>
+            {notifications.length === 0 ? (
+              <p className="muted small">No notifications yet.</p>
+            ) : (
+              <div className="stack" style={{ gap: '.5rem' }}>
+                {notifications.slice(0, 4).map((n) => (
+                  <Link
+                    key={n.id}
+                    href={n.link || '/company/notifications'}
+                    style={{ textDecoration: 'none', color: 'inherit', padding: '.55rem .75rem', borderRadius: 8, border: '1px solid var(--line)', background: n.isRead ? '#fff' : '#f8faff', display: 'block' }}
+                  >
+                    <div className="row" style={{ justifyContent: 'space-between' }}>
+                      <strong className="small">{n.title}</strong>
+                      {!n.isRead && <span className="badge ok">New</span>}
+                    </div>
+                    <div className="small muted">{n.body}</div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card stack">
+            <h2 style={{ fontSize: '1.15rem', margin: 0 }}>Quick Actions</h2>
+            <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
+              <Link href="/company/vacancies#post" className="btn btn-primary">➕ Post Opportunity</Link>
+              <Link href="/company/applications" className="btn">📥 Manage Applications</Link>
+              <Link href="/company/interns" className="btn">🎓 Interns</Link>
+              <Link href="/company/attendance" className="btn">📅 Attendance</Link>
+              <Link href="/company/reports" className="btn">📝 Weekly Reports</Link>
+              <Link href="/company/evaluations" className="btn">📋 Evaluations</Link>
+              <Link href="/company/analytics" className="btn">📊 Analytics</Link>
+            </div>
+            {recentLogs.length > 0 && (
+              <div style={{ borderTop: '1px solid var(--line)', paddingTop: '.75rem' }}>
+                <div className="side-section" style={{ padding: '0 0 .35rem' }}>Recent activity</div>
+                {recentLogs.slice(0, 4).map((l) => (
+                  <div key={l.id} className="small muted" style={{ padding: '.15rem 0' }}>
+                    {pretty(l.action.replace(/\./g, ' '))} · {fmtDate(l.createdAt)}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <div className="card">
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <div>
+            <strong>Programme progress</strong>
+            <div className="small muted">A quick view of how your internship pipeline is moving.</div>
+          </div>
+          <span className="badge ok">{progress}% pipeline activity</span>
+        </div>
+        <div className="progress-bar" style={{ marginTop: '.75rem' }} role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+          <div className="progress-fill" style={{ width: `${progress}%` }} />
+        </div>
+      </div>
+    </div>
+  );
+}

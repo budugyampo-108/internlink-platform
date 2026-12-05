@@ -17,8 +17,8 @@ internlink/
 
 ```bash
 npm install                                  # installs all workspaces; runs `prisma generate`
-cp .env.example apps/web/.env                # fill DATABASE_URL, DIRECT_URL, JWT_ACCESS_SECRET (+ Maps key)
-npm run db:migrate:deploy                    # applies 0001_init + 0002_integrity_locks
+cp .env.example apps/web/.env                # fill DATABASE_URL, DIRECT_URL, JWT_ACCESS_SECRET (+ Maps key; SMTP/SMS are optional for password-reset delivery)
+npm run db:migrate:deploy                    # applies all pending migrations (0001→0006)
 npm run db:seed                              # demo: student@demo.test / hr@demo.test  (Demo12345!)
 npm run dev                                  # http://localhost:3000
 ```
@@ -41,8 +41,9 @@ npx expo run:android                         # or: npx expo run:ios
 4. [docs/04-DEPLOYMENT.md](docs/04-DEPLOYMENT.md) — GitHub → Vercel, env vars, checklist, troubleshooting
 
 ## Scope of this starter (be aware)
-- **Built:** auth + RBAC, company/department/vacancy APIs, proximity search, applications, per-application chat with voice dictation, locked evaluation (UI + API + DB), uploads, audit log, 3D landing, Google Maps explorer, mobile login/discover/applications/chat.
-- **API only (no UI yet):** company onboarding forms (profile, departments, vacancies), student profile editing. Endpoints exist (`PUT /api/company`, `POST /api/departments`, `POST /api/vacancies`); build forms per docs/03.
+- **Built:** auth + RBAC, **password recovery (6-digit email or SMS OTP → new password, with email→SMS fallback)**, company/department/vacancy APIs, proximity search, applications, per-application chat with voice dictation, locked evaluation (UI + API + DB), uploads, audit log, 3D landing, Google Maps/OpenStreetMap explorer, mobile login/discover/applications/chat.
+- **Student dashboard:** profile editor, opportunities/directory/map, application workspace, introductory-letter generator (printable), evaluation form + university submission, weekly reports, attendance history, notifications, unified messages, reviews and printable certificates, settings.
+- **Organization (HR) dashboard:** company dashboard (profile completeness + pipeline), analytics with CSV export, profile self-review/publish, vacancy editor, application management, interns and certificates, weekly-report review, attendance management, sealed evaluation submission, notifications, unified messages, settings.
 - **Mobile limits:** apply-with-documents and HR evaluation submission are web-only; mobile shows the evaluation read-only.
 - **Chat is polling (3 s)**, because Vercel functions cannot hold WebSockets. Swap in Ably/Pusher/Supabase Realtime when you need push.
 - **Uploads use public Vercel Blob URLs** (unguessable, and downloads go through an authorised redirect). For stricter confidentiality use private storage / signed URLs.

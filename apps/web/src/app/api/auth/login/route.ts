@@ -11,7 +11,7 @@ const LOCK_MINUTES = 15;
 
 export const POST = route(async (req) => {
   await rateLimit('login-ip', clientIp(req), 20, 600);
-  const { email, password } = await readJson(req, loginSchema);
+  const { email, password, remember } = await readJson(req, loginSchema);
   await rateLimit('login-email', email, 8, 900);
 
   const user = await prisma.user.findUnique({ where: { email }, include: { companyMember: true } });
@@ -36,7 +36,7 @@ export const POST = route(async (req) => {
   }
 
   await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
-  const tokens = await issueTokens(user, user.companyMember?.companyId);
+  const tokens = await issueTokens(user, user.companyMember?.companyId, remember);
   await audit(prisma, req, user.id, 'auth.login', 'User', user.id);
   return sessionResponse(req, { id: user.id, role: user.role, fullName: user.fullName, email: user.email }, tokens);
 });

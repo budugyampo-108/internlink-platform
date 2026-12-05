@@ -9,7 +9,7 @@ import { audit } from '@/lib/audit';
 
 export const POST = route(async (req) => {
   const s = await requireSession(req);
-  await rateLimit('upload', s.userId, 20, 3600);
+  await rateLimit('upload', s.userId, 30, 3600);
 
   const form = await req.formData().catch(() => null);
   const file = form?.get('file');
@@ -22,19 +22,40 @@ export const POST = route(async (req) => {
   }
 
   const checked = await validateUpload(file, kind as DocumentKind);
-  const blob = await put(checked.storagePath(s.userId, kind), new Blob([checked.bytes as BlobPart], { type: checked.mime }), {
-    access: 'public', // URL is unguessable; downloads still go through /api/documents/[id] (authorised). See docs for private-storage upgrade.
-    contentType: checked.mime,
-    addRandomSuffix: false,
-  });
+
+  let storedUrl: string;
+  if (process.env.BLOB_READ_WRITE_TOKEN) {
+    const blob = await put(
+      checked.storagePath(s.userId, kind),
+      new Blob([checked.bytes as BlobPart], { type: checked.mime }),
+      {
+        access: 'public', // URL is unguessable; downloads go through /api/documents/[id]
+        contentType: checked.mime,
+        addRandomSuffix: false,
+      },
+    );
+    storedUrl = blob.url;
+  } else {
+    // Fallback when BLOB_READ_WRITE_TOKEN is not configured (e.g. local dev)
+    const b64 = Buffer.from(checked.bytes).toString('base64');
+    storedUrl = `data:${checked.mime};base64,${b64}`;
+  }
 
   const document = await prisma.$transaction(async (tx) => {
     const d = await tx.document.create({
-      data: { ownerId: s.userId, kind: kind as DocumentKind, url: blob.url, filename: checked.safeName, mime: checked.mime, size: file.size },
-      select: { id: true, kind: true, filename: true, size: true },
+      data: {
+        ownerId: s.userId,
+        kind: kind as DocumentKind,
+        url: storedUrl,
+        filename: checked.safeName,
+        mime: checked.mime,
+        size: file.size,
+      },
+      select: { id: true, kind: true, filename: true, size: true, createdAt: true },
     });
     await audit(tx, req, s.userId, 'document.upload', 'Document', d.id, { kind });
     return d;
   });
-  return ok({ document }, 201);
+
+  return ok({ document: { ...document, downloadUrl: `/api/documents/${document.id}` } }, 201);
 });

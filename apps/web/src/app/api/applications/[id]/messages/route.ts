@@ -4,14 +4,8 @@ import { HttpError, ok, readJson, route } from '@/lib/http';
 import { requireSession } from '@/lib/auth';
 import { loadParticipantApplication } from '@/lib/access';
 import { rateLimit } from '@/lib/rate-limit';
+import { createNotification, notifyCompanyMembers } from '@/lib/notifications';
 
-/**
- * Chat is scoped to one application, so a student can only talk to the HR of the company they applied to.
- * Delivery states: sent (row exists) → delivered (recipient fetched) → read (recipient had the chat open).
- *
- * NOTE: Vercel serverless can't hold WebSockets. This starter polls; swap `ChatPanel`'s poll for
- * Ably / Pusher / Supabase Realtime pushes without changing this contract (see docs/01-ARCHITECTURE.md).
- */
 export const GET = route<{ id: string }>(async (req, { params }) => {
   const s = await requireSession(req);
   await rateLimit('chat-poll', s.userId, 120, 60);
@@ -52,5 +46,23 @@ export const POST = route<{ id: string }>(async (req, { params }) => {
     data: { applicationId: app.id, senderId: s.userId, body },
     select: { id: true, senderId: true, body: true, createdAt: true, deliveredAt: true, readAt: true },
   });
+
+  if (s.role === 'STUDENT') {
+    await notifyCompanyMembers(app.vacancy.companyId, {
+      type: 'NEW_MESSAGE',
+      title: `New message from ${app.student.fullName}`,
+      body: body.slice(0, 120),
+      link: `/company/applications/${app.id}`,
+    });
+  } else {
+    await createNotification({
+      userId: app.studentId,
+      type: 'NEW_MESSAGE',
+      title: `New message from ${app.vacancy.company.name} HR`,
+      body: body.slice(0, 120),
+      link: `/student/applications/${app.id}`,
+    });
+  }
+
   return ok({ message }, 201);
 });

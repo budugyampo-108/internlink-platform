@@ -251,7 +251,7 @@ export default function CompanyProfilePage() {
         </div>
 
         {/* Free Leaflet & OpenStreetMap Location Picker */}
-        <div style={{ marginTop: '.5rem' }}>
+        <div id="location-map" style={{ marginTop: '.5rem' }}>
           <label style={{ fontWeight: 600, display: 'block', marginBottom: '.3rem' }}>
             Interactive Map Location Picker (OpenStreetMap)
           </label>

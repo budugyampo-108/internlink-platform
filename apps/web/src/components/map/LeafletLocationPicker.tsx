@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
+import { DEFAULT_TILE_ATTRIBUTION, DEFAULT_TILE_URL } from '@internlink/shared';
 
 type LatLng = { lat: number; lng: number };
 
@@ -8,6 +9,8 @@ interface LeafletLocationPickerProps {
   initialPosition: LatLng;
   onChange: (loc: LatLng) => void;
 }
+
+const TILE_URL = process.env.NEXT_PUBLIC_OSM_TILE_URL || DEFAULT_TILE_URL;
 
 export default function LeafletLocationPicker({
   initialPosition,
@@ -22,26 +25,24 @@ export default function LeafletLocationPicker({
   const [searchError, setSearchError] = useState('');
 
   useEffect(() => {
-    if (!mapContainerRef.current) return;
-    if (mapInstanceRef.current) return;
+    if (!mapContainerRef.current || mapInstanceRef.current) return;
 
     const map = L.map(mapContainerRef.current, {
       center: [initialPosition.lat, initialPosition.lng],
-      zoom: 14,
+      zoom: 13,
       zoomControl: true,
       scrollWheelZoom: true,
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
+    L.tileLayer(TILE_URL, {
+      attribution: DEFAULT_TILE_ATTRIBUTION,
       maxZoom: 19,
     }).addTo(map);
 
     const pickerIcon = L.divIcon({
       className: 'picker-pin',
       html: `<div style="
-        background: #16a34a;
+        background: #047857;
         color: white;
         width: 36px;
         height: 36px;
@@ -63,7 +64,7 @@ export default function LeafletLocationPicker({
       draggable: true,
     }).addTo(map);
 
-    marker.bindTooltip('<strong>Drag to your exact building</strong>', {
+    marker.bindTooltip('<strong>Drag or click map to set office location</strong>', {
       permanent: true,
       direction: 'top',
       offset: [0, -32],
@@ -89,7 +90,6 @@ export default function LeafletLocationPicker({
     };
   }, []);
 
-  // Update map when initialPosition changes externally (e.g. from preset or GPS)
   useEffect(() => {
     if (mapInstanceRef.current && markerRef.current) {
       markerRef.current.setLatLng([initialPosition.lat, initialPosition.lng]);
@@ -97,36 +97,26 @@ export default function LeafletLocationPicker({
     }
   }, [initialPosition.lat, initialPosition.lng]);
 
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSearch() {
     if (!searchQuery.trim() || searchQuery.trim().length < 2) return;
     setSearching(true);
     setSearchError('');
 
     try {
-      // Free OpenStreetMap Nominatim Search (respecting usage policy)
       const res = await fetch(
         `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery.trim() + ', Ghana')}&limit=1`,
-        {
-          headers: {
-            'Accept-Language': 'en',
-          },
-        },
+        { headers: { 'Accept-Language': 'en' } },
       );
       const data = await res.json();
       if (data && data[0]) {
         const lat = parseFloat(data[0].lat);
         const lng = parseFloat(data[0].lon);
         onChange({ lat, lng });
-        if (mapInstanceRef.current && markerRef.current) {
-          markerRef.current.setLatLng([lat, lng]);
-          mapInstanceRef.current.flyTo([lat, lng], 15, { duration: 0.8 });
-        }
       } else {
-        setSearchError('Location not found. Try another town, street name, or landmark.');
+        setSearchError('Location not found. Click directly on the map or drag the green pin.');
       }
     } catch {
-      setSearchError('Search service temporarily unavailable. You can drag the pin on the map directly.');
+      setSearchError('Address lookup temporarily unavailable. Please click the map directly.');
     } finally {
       setSearching(false);
     }
@@ -134,18 +124,24 @@ export default function LeafletLocationPicker({
 
   return (
     <div className="stack" style={{ gap: '.5rem' }}>
-      <form onSubmit={handleSearch} className="row" style={{ gap: '.4rem' }}>
+      <div className="row" style={{ gap: '.4rem' }}>
         <input
           className="input"
           style={{ flex: 1 }}
-          placeholder="🔍 Search town, street or landmark in Ghana (e.g. Ridge, Spintex, Kumasi Adum)..."
+          placeholder="🔍 Search street, town or landmark in Ghana (e.g. Sowutuom, Ridge, Kumasi Adum)..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleSearch();
+            }
+          }}
         />
-        <button type="submit" className="btn" disabled={searching}>
-          {searching ? 'Locating…' : 'Search Location'}
+        <button type="button" className="btn" disabled={searching} onClick={handleSearch}>
+          {searching ? 'Locating…' : 'Search Address'}
         </button>
-      </form>
+      </div>
 
       {searchError && <div className="alert warn small" role="alert">{searchError}</div>}
 
@@ -161,7 +157,7 @@ export default function LeafletLocationPicker({
         }}
       />
       <span className="hint">
-        💡 Tip: Click anywhere on the map or drag the green pin to position your organization’s exact office building.
+        💡 Click anywhere on the map or drag the green pin to set your exact physical office coordinates (no paid map keys required).
       </span>
     </div>
   );

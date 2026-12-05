@@ -23,6 +23,14 @@ export const KIND_RULES: Record<DocumentKind, Rule> = {
   EVAL_FORM: DOC,
   EVAL_RESPONSE: DOC,
   COMPANY_PHOTO: IMG,
+  ACCEPTANCE_LETTER: DOC,
+  COMPANY_LOGO: IMG,
+  COMPANY_REG_DOC: DOC,
+  WEEKLY_REPORT_ATTACHMENT: DOC,
+  PROFILE_PHOTO: IMG,
+  ISSUED_INTRO_LETTER: DOC,
+  UNI_EVAL_SUBMISSION: DOC,
+  CERTIFICATE_PDF: DOC,
 };
 
 /** Magic-byte sniffing: the declared MIME type and file extension are attacker-controlled. */
@@ -35,7 +43,13 @@ function sniff(buf: Uint8Array): string | null {
   return null;
 }
 
-export type CheckedFile = { bytes: Uint8Array; mime: string; ext: string; safeName: string; storagePath: (userId: string, kind: string) => string };
+export type CheckedFile = {
+  bytes: Uint8Array;
+  mime: string;
+  ext: string;
+  safeName: string;
+  storagePath: (userId: string, kind: string) => string;
+};
 
 export async function validateUpload(file: File, kind: DocumentKind): Promise<CheckedFile> {
   const rule = KIND_RULES[kind];
@@ -47,9 +61,10 @@ export async function validateUpload(file: File, kind: DocumentKind): Promise<Ch
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   const real = sniff(bytes);
-  if (!real || !rule.mimes.includes(real)) throw new HttpError(400, 'File content does not match an allowed type', 'FILE_TYPE');
+  if (!real || !rule.mimes.includes(real)) {
+    throw new HttpError(400, 'File content does not match an allowed type', 'FILE_TYPE');
+  }
 
-  // A .docx must really be a docx extension if the container is a zip (blocks arbitrary zips renamed to .png etc. — sniff already differs).
   const safeName = file.name.replace(/[^\w.\- ]+/g, '_').slice(0, 120);
   return {
     bytes,

@@ -18,6 +18,15 @@ Defined in `.env.example`. Add each in **Vercel → Project → Settings → Env
 | `DATABASE_URL` | ✔ | ✔ | ✔ | Pooled URL. **Use a separate DB (or Neon branch) for Preview** |
 | `DIRECT_URL` | ✔ | ✔ | ✔ | Direct URL, used by `prisma migrate` |
 | `JWT_ACCESS_SECRET` | ✔ | ✔ | ✔ | `openssl rand -base64 48`; different per environment. Mark **Sensitive** |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` | ✔ | ✔ | opt. | Password-recovery email delivery (e.g. Gmail app password, Resend/Postmark/SES SMTP). Mark **Sensitive** |
+| `MAIL_FROM` | ✔ | ✔ | opt. | From address shown in reset emails |
+| `MAIL_DEV_OUTBOX` | – | – | opt. | Set to `off` to disable writing dev emails to `apps/web/.mail-outbox/` when SMTP is unset |
+| `SMS_PROVIDER` | opt. | opt. | opt. | `twilio` or `africastalking`; enables SMS delivery of reset codes. Leave blank to disable |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM` | opt. | opt. | opt. | Twilio credentials + sender number. Required when `SMS_PROVIDER=twilio`. Mark **Sensitive** |
+| `AFRICASTALKING_USERNAME` / `AFRICASTALKING_API_KEY` / `AFRICASTALKING_SENDER_ID` | opt. | opt. | opt. | Africa's Talking credentials (Ghana-friendly). Required when `SMS_PROVIDER=africastalking`. Mark **Sensitive** |
+| `AFRICASTALKING_SANDBOX` | – | – | opt. | `true` to use the Africa's Talking sandbox |
+| `SMS_DEV_OUTBOX` | – | – | opt. | Set to `off` to disable writing dev SMS to `apps/web/.sms-outbox/` when no provider is configured |
+| `PASSWORD_RESET_PEPPER` | ✔ | ✔ | opt. | Extra secret for hashing reset codes/tokens; falls back to `JWT_ACCESS_SECRET` |
 | `APP_URL` | ✔ | – | – | `https://your-domain.com` |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | ✔ | ✔ | ✔ | Public by design → restrict (below) |
 | `NEXT_PUBLIC_GOOGLE_MAP_ID` | ✔ | ✔ | ✔ | Create a Map ID in Google Cloud (Advanced Markers) |
@@ -27,6 +36,30 @@ Defined in `.env.example`. Add each in **Vercel → Project → Settings → Env
 `NEXT_PUBLIC_*` values are baked in at **build time** — redeploy after changing them. Never put the JWT secret, DB URL or Blob token in a `NEXT_PUBLIC_*` variable.
 
 Google Cloud → Credentials: enable **Maps JavaScript API** + **Geocoding API**; restrict the web key by **HTTP referrers** (`https://your-domain.com/*`, `https://*.vercel.app/*` for previews) and by API. Make separate Android/iOS keys restricted by package name / bundle ID. Set a budget alert.
+
+### 4.2.1 SMS password recovery (Africa’s Talking)
+
+Password reset can deliver its 6-digit code by SMS. `lib/sms.ts` sends through **Africa’s Talking** when `SMS_PROVIDER=africastalking`.
+
+1. Create an app at [africastalking.com](https://africastalking.com) and copy its **API key** (Dashboard → Settings → API Key). For testing, use the **sandbox** app/key.
+2. Add these to `apps/web/.env` (and to Vercel → Environment Variables for deployed environments):
+   ```dotenv
+   SMS_PROVIDER=africastalking
+   AFRICASTALKING_USERNAME=sandbox          # production: your app username
+   AFRICASTALKING_API_KEY=your-api-key      # never commit this
+   AFRICASTALKING_SANDBOX=true              # set false in production
+   AFRICASTALKING_SENDER_ID=                # optional; must be approved for production
+   ```
+3. Restart the dev server (env is read at boot): `npm run dev --workspace=@internlink/web`.
+4. From `apps/web`, verify delivery to a real handset:
+   ```bash
+   npm run sms:test -- +233594371043
+   ```
+   This sends one test message; the script never prints the API key or an OTP. In sandbox mode, read the message in the Africa’s Talking sandbox simulator.
+5. The phone must be **linked to the account** before it can receive reset codes: it is saved at registration, or for students when they add a phone on `/student/profile`. Phone numbers are normalised to E.164 (`0594371043` → `+233594371043`).
+6. For production sender IDs, register/approve a sender ID in Africa’s Talking and set `AFRICASTALKING_SENDER_ID`; leave `AFRICASTALKING_SANDBOX` unset (or `false`).
+
+> When no provider is configured, development writes SMS to `apps/web/.sms-outbox/` (git-ignored) and production skips SMS. Emails use the separate `SMTP_*` variables; when email delivery fails, the reset endpoint automatically tries the account’s linked recovery phone.
 
 ## 4.3 `vercel.json` (apps/web/vercel.json)
 
@@ -119,6 +152,9 @@ Later: `git checkout -b feature/x` → push → open PR → Vercel builds a **Pr
 | `Cannot find module '@internlink/shared'` | Root Directory set to `apps/web` but "include files outside root" disabled → enable it; ensure install runs at repo root |
 | `@prisma/client did not initialize yet` | `prisma generate` didn't run → build command must be `npm run vercel-build` (already in `vercel.json`); `postinstall` also runs it |
 | `P1001 can't reach database` during build | `DIRECT_URL` missing/blocked for the Production env, or DB paused (Neon) → wake/allow; use the **direct** URL for migrations |
+| Password reset says **"Something went wrong"** | Usually a Neon cold start / dropped idle socket (`P1001`) or a transaction timeout (`P2028`). The app now retries and, if the DB stays down, shows "temporarily unavailable" (503 `DB_UNAVAILABLE`) instead of a generic 500 — just retry once the DB is awake. Check `apps/web/.mail-outbox/` when SMTP is unset in dev |
+| Reset code never arrives by email | SMTP is unset or misconfigured, so mail is only written to `apps/web/.mail-outbox/` in dev. Configure `SMTP_*`, or use the **Phone (SMS)** option on `/forgot-password` after setting `SMS_PROVIDER` (+ provider credentials) and linking a recovery phone to the account |
+| Reset code never arrives by SMS | `SMS_PROVIDER` and provider credentials are unset (dev writes to `apps/web/.sms-outbox/`), or the number is not the account's linked recovery phone. A number is only accepted if it is already bound to an account (set it at registration or in the student profile) |
 | Prisma on serverless: "too many connections" | Use the **pooled** `DATABASE_URL` (Neon `-pooler` host / Supabase pooler port 6543 with `?pgbouncer=true&connection_limit=1`) |
 | `JWT_ACCESS_SECRET must be set…` | Missing in that environment (Preview vs Production) |
 | Map is grey / `ApiNotActivatedMapError` | Enable Maps JavaScript API; add referrers; redeploy after changing `NEXT_PUBLIC_*` |

@@ -2,10 +2,10 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { GHANA_REGIONS } from '@internlink/shared';
 import { api } from '@/lib/client';
 import type { Organization } from '@/components/map/LeafletIndustryMap';
 
-// Dynamically load Leaflet map on client-side only (prevents window SSR errors)
 const LeafletIndustryMap = dynamic(
   () => import('@/components/map/LeafletIndustryMap'),
   {
@@ -15,7 +15,7 @@ const LeafletIndustryMap = dynamic(
         className="skeleton"
         style={{ width: '100%', minHeight: 480, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
       >
-        <span className="muted">Loading free interactive map (OpenStreetMap)…</span>
+        <span className="muted">Loading interactive OpenStreetMap…</span>
       </div>
     ),
   },
@@ -25,45 +25,19 @@ type LatLng = { lat: number; lng: number };
 const DEFAULT_GHANA_CENTER: LatLng = { lat: 5.6037, lng: -0.187 }; // Accra, Ghana
 
 export function VacancyExplorer() {
-  const [userLocation, setUserLocation] = useState<LatLng | null>(null);
   const [center, setCenter] = useState<LatLng>(DEFAULT_GHANA_CENTER);
-  const [pinned, setPinned] = useState(false);
-  const [radius, setRadius] = useState(50);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIndustry, setSelectedIndustry] = useState('ALL');
+  const [selectedRegion, setSelectedRegion] = useState('ALL');
+  const [cityQuery, setCityQuery] = useState('');
   const [categories, setCategories] = useState<string[]>([]);
   const [organizations, setOrganizations] = useState<Organization[] | null>(null);
   const [error, setError] = useState('');
-  const [geoMsg, setGeoMsg] = useState('');
+  const [placeMsg, setPlaceMsg] = useState('');
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [tab, setTab] = useState<'map' | 'list'>('map');
-
-  // Place search state
   const [placeQuery, setPlaceQuery] = useState('');
   const [searchingPlace, setSearchingPlace] = useState(false);
-
-  // Automatically request browser geolocation on mount
-  useEffect(() => {
-    if ('geolocation' in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const loc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          setUserLocation(loc);
-          setCenter(loc);
-          setPinned(true);
-          setGeoMsg('📍 Centered on your current GPS location.');
-        },
-        (err) => {
-          if (err.code === err.PERMISSION_DENIED) {
-            setGeoMsg('Location access permission was denied. You can search any town in Ghana or tap the map to set your position.');
-          } else {
-            setGeoMsg('Unable to retrieve current location. Use the search box or tap the map to position yourself.');
-          }
-        },
-        { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 },
-      );
-    }
-  }, []);
 
   const selectedOrg = useMemo(
     () => organizations?.find((o) => o.id === selectedOrgId) ?? null,
@@ -73,75 +47,34 @@ export function VacancyExplorer() {
   const fetchOrganizations = useCallback(async () => {
     setOrganizations(null);
     setError('');
-    const params = new URLSearchParams({ radiusKm: String(radius) });
-    if (pinned) {
-      params.set('lat', String(center.lat));
-      params.set('lng', String(center.lng));
-    }
-    if (searchQuery.trim()) {
-      params.set('q', searchQuery.trim());
-    }
-    if (selectedIndustry && selectedIndustry !== 'ALL') {
-      params.set('industry', selectedIndustry);
-    }
+    const params = new URLSearchParams({ mapOnly: 'true' });
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (selectedIndustry !== 'ALL') params.set('industry', selectedIndustry);
+    if (selectedRegion !== 'ALL') params.set('region', selectedRegion);
+    if (cityQuery.trim()) params.set('city', cityQuery.trim());
 
     try {
       const data = await api<{ organizations: Organization[]; categories: string[] }>(
         `/api/organizations?${params.toString()}`,
       );
       setOrganizations(data.organizations);
-      if (data.categories?.length) {
-        setCategories(data.categories);
-      }
+      if (data.categories?.length) setCategories(data.categories);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load organizations from database');
+      setError(err instanceof Error ? err.message : 'Could not load published organizations');
       setOrganizations([]);
     }
-  }, [center, pinned, radius, searchQuery, selectedIndustry]);
+  }, [searchQuery, selectedIndustry, selectedRegion, cityQuery]);
 
   useEffect(() => {
     const timer = setTimeout(fetchOrganizations, 300);
     return () => clearTimeout(timer);
   }, [fetchOrganizations]);
 
-  function returnToMyLocation() {
-    setGeoMsg('');
-    if (userLocation) {
-      setCenter(userLocation);
-      setPinned(true);
-      setGeoMsg('📍 Centered back on your current GPS location.');
-      return;
-    }
-
-    if (!('geolocation' in navigator)) {
-      setGeoMsg('Geolocation is not supported by your browser.');
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const loc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        setUserLocation(loc);
-        setCenter(loc);
-        setPinned(true);
-        setGeoMsg('📍 Centered on your current GPS location.');
-      },
-      (err) => {
-        setGeoMsg(
-          err.code === err.PERMISSION_DENIED
-            ? 'Location permission was denied in your browser settings.'
-            : 'Unable to retrieve location. Search a town or click the map.',
-        );
-      },
-    );
-  }
-
-  // Free OpenStreetMap place search
   async function handlePlaceSearch(e: React.FormEvent) {
     e.preventDefault();
     if (!placeQuery.trim() || placeQuery.trim().length < 2) return;
     setSearchingPlace(true);
-    setGeoMsg('');
+    setPlaceMsg('');
 
     try {
       const res = await fetch(
@@ -150,47 +83,41 @@ export function VacancyExplorer() {
       );
       const data = await res.json();
       if (data && data[0]) {
-        const loc = { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
-        setCenter(loc);
-        setPinned(true);
-        setGeoMsg(`📍 Located ${data[0].display_name.split(',')[0]} on map.`);
+        setCenter({ lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) });
+        setPlaceMsg(`Map centered on ${data[0].display_name.split(',')[0]}.`);
       } else {
-        setGeoMsg('Could not find that town. Try another landmark or region in Ghana.');
+        setPlaceMsg('Location not found. Try a Ghanaian city, town, or landmark.');
       }
     } catch {
-      setGeoMsg('Search service busy. You can click on the map directly to position yourself.');
+      setPlaceMsg('Place search temporarily unavailable.');
     } finally {
       setSearchingPlace(false);
     }
   }
 
-  function getDirectionsUrl(org: Organization) {
-    const origin = pinned ? `${center.lat},${center.lng}` : '';
-    const destination = `${org.lat},${org.lng}`;
-    return origin
-      ? `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${origin.replace(',', '%2C')}%3B${destination.replace(',', '%2C')}`
-      : `https://www.openstreetmap.org/search?query=${encodeURIComponent(org.name + ' ' + org.address)}`;
-  }
-
   const listPane = (
-    <section aria-label="Organizations and Industries" aria-live="polite" className="stack">
+    <section aria-label="Published Organizations on Map" aria-live="polite" className="stack">
       {organizations === null &&
-        [0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 160 }} aria-hidden />)}
+        [0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 150 }} aria-hidden />)}
       {error && <div className="alert error" role="alert">{error}</div>}
       {organizations?.length === 0 && !error && (
         <div className="empty card">
-          <h3>No organizations found in this area</h3>
-          <p>Try widening the search radius, clearing industry filters, or searching another town.</p>
-          <button
-            className="btn btn-primary"
-            onClick={() => {
-              setRadius(200);
-              setSearchQuery('');
-              setSelectedIndustry('ALL');
-            }}
-          >
-            Widen Search Area (200 km)
-          </button>
+          <h3>No matching published organizations on map</h3>
+          <p>Try clearing filters or browsing the full text-based Organization Directory.</p>
+          <div className="row" style={{ justifyContent: 'center' }}>
+            <button
+              className="btn"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedIndustry('ALL');
+                setSelectedRegion('ALL');
+                setCityQuery('');
+              }}
+            >
+              Reset Filters
+            </button>
+            <Link href="/student/directory" className="btn btn-primary">Open Organization Directory</Link>
+          </div>
         </div>
       )}
 
@@ -202,92 +129,51 @@ export function VacancyExplorer() {
             className="vac card"
             style={{
               cursor: 'pointer',
-              border: isSelected ? '2px solid var(--brand)' : '1px solid var(--border)',
-              background: isSelected ? 'var(--brand-soft, #f0fdf4)' : 'inherit',
+              border: isSelected ? '2px solid var(--brand)' : '1px solid var(--line)',
+              background: isSelected ? 'var(--brand-soft)' : '#fff',
             }}
             onClick={() => {
               setSelectedOrgId(org.id);
-              setCenter({ lat: org.lat, lng: org.lng });
+              if (org.lat !== null && org.lng !== null) {
+                setCenter({ lat: org.lat, lng: org.lng });
+              }
               setTab('map');
             }}
           >
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <div>
-                <div className="row" style={{ gap: '.5rem', alignItems: 'center' }}>
-                  <h3 style={{ margin: 0, fontSize: '1.2rem' }}>{org.name}</h3>
-                  <span className="badge ok" style={{ fontSize: '.75rem' }}>✓ Verified</span>
-                </div>
-                <div className="muted small" style={{ margin: '.2rem 0' }}>
-                  Industry: <strong>{org.industry}</strong>
-                </div>
+                <h3 style={{ margin: 0 }}>{org.name}</h3>
+                <div className="muted small">{org.industry}</div>
               </div>
-              {org.distanceKm !== null && (
-                <span className="badge" style={{ fontWeight: 600 }}>
-                  📍 {org.distanceKm} km away
-                </span>
-              )}
+              <span className="badge ok">✓ Published</span>
             </div>
 
             <p className="small" style={{ margin: '.4rem 0' }}>
-              <strong>Address:</strong> {org.address} · <span className="mono">{org.digitalAddress}</span>
-              {org.phone && (
-                <> · <strong>Tel:</strong> <a href={`tel:${org.phone}`}>{org.phone}</a></>
-              )}
+              📍 {org.address}{org.city ? `, ${org.city}` : ''}{org.region ? ` · ${org.region}` : ''}
             </p>
 
-            {org.overview && (
-              <p className="small muted" style={{ margin: '.2rem 0 .5rem', lineClamp: 2 }}>
-                {org.overview}
-              </p>
-            )}
-
-            {/* Opportunities section */}
-            <div style={{ marginTop: '.5rem', borderTop: '1px solid var(--border)', paddingTop: '.5rem' }}>
-              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="small">
-                  <strong>Available Opportunities:</strong> {org.vacancies.length} role(s) ({org.totalSlotsAvailable} total slots)
-                </span>
-                <a
-                  className="btn btn-ghost small"
-                  href={getDirectionsUrl(org)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+            <div className="row" style={{ justifyContent: 'space-between', marginTop: '.5rem' }}>
+              <span className="small">
+                <strong>{org.vacancies.length}</strong> open role(s) ({org.totalSlotsAvailable} slots)
+              </span>
+              <div className="row" style={{ gap: '.4rem' }}>
+                <Link
+                  href={`/student/directory?org=${org.id}`}
+                  className="btn"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  🗺 Get Directions (OSM) ↗
-                </a>
+                  Details
+                </Link>
+                {org.vacancies[0] && (
+                  <Link
+                    href={`/student/apply/${org.vacancies[0].id}`}
+                    className="btn btn-primary"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    Apply →
+                  </Link>
+                )}
               </div>
-
-              {org.vacancies.length > 0 && (
-                <div className="stack" style={{ gap: '.4rem', marginTop: '.4rem' }}>
-                  {org.vacancies.map((v) => (
-                    <div
-                      key={v.id}
-                      className="row"
-                      style={{
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        background: 'var(--card-bg, #fff)',
-                        padding: '.4rem .6rem',
-                        borderRadius: 6,
-                        border: '1px solid var(--border)',
-                      }}
-                    >
-                      <div>
-                        <strong>{v.title}</strong>
-                        <div className="muted small">{v.departmentName} · {v.slotsLeft} slot(s) left</div>
-                      </div>
-                      <Link
-                        href={`/student/apply/${v.id}`}
-                        className="btn btn-primary small"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        Apply (Upload Letter) →
-                      </Link>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           </article>
         );
@@ -297,78 +183,65 @@ export function VacancyExplorer() {
 
   return (
     <div className="stack">
-      {/* Search and Filter Control Bar */}
       <div className="card stack">
         <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
-          <button className="btn btn-primary" onClick={returnToMyLocation}>
-            📍 Return to My Location
-          </button>
-
-          <label className="row small" style={{ alignItems: 'center' }}>
-            Radius:
-            <select
-              className="input"
-              style={{ width: 'auto' }}
-              value={radius}
-              onChange={(e) => setRadius(Number(e.target.value))}
-              aria-label="Search radius"
-            >
-              {[10, 25, 50, 100, 200, 500].map((r) => (
-                <option key={r} value={r}>{r} km</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="row small" style={{ alignItems: 'center' }}>
-            Industry:
-            <select
-              className="input"
-              style={{ width: 'auto', minWidth: 140 }}
-              value={selectedIndustry}
-              onChange={(e) => setSelectedIndustry(e.target.value)}
-              aria-label="Filter by industry"
-            >
-              <option value="ALL">All Industries</option>
-              {categories.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-          </label>
-
           <input
             className="input"
-            style={{ flex: 1, minWidth: 160 }}
-            placeholder="Search organizations or skills..."
+            style={{ flex: 2, minWidth: 180 }}
+            placeholder="Search organization name, address or keywords..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label="Search organizations"
-            maxLength={100}
+          />
+          <select
+            className="input"
+            style={{ flex: 1, minWidth: 140 }}
+            value={selectedIndustry}
+            onChange={(e) => setSelectedIndustry(e.target.value)}
+            aria-label="Filter by industry"
+          >
+            <option value="ALL">All Industries</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+          <select
+            className="input"
+            style={{ flex: 1, minWidth: 140 }}
+            value={selectedRegion}
+            onChange={(e) => setSelectedRegion(e.target.value)}
+            aria-label="Filter by region"
+          >
+            <option value="ALL">All Regions</option>
+            {GHANA_REGIONS.map((r) => (
+              <option key={r} value={r}>{r}</option>
+            ))}
+          </select>
+          <input
+            className="input"
+            style={{ flex: 1, minWidth: 130 }}
+            placeholder="Town / City..."
+            value={cityQuery}
+            onChange={(e) => setCityQuery(e.target.value)}
           />
         </div>
 
-        {/* Free Town / Landmark Geocoding Search */}
         <form onSubmit={handlePlaceSearch} className="row" style={{ gap: '.4rem' }}>
           <input
             className="input"
             style={{ flex: 1 }}
-            placeholder="🔍 Search town or region in Ghana (e.g. Kumasi, Osu, Takoradi, Tamale)..."
+            placeholder="🔍 Jump map to a town or city in Ghana (e.g. Sowutuom, Kumasi, Takoradi)..."
             value={placeQuery}
             onChange={(e) => setPlaceQuery(e.target.value)}
           />
           <button type="submit" className="btn" disabled={searchingPlace}>
-            {searchingPlace ? 'Locating…' : 'Locate Town'}
+            {searchingPlace ? 'Searching…' : 'Center Map'}
           </button>
+          <Link href="/student/directory" className="btn">Open Text Directory →</Link>
         </form>
 
-        {geoMsg && <div className="alert info" role="status">{geoMsg}</div>}
-        {!pinned && (
-          <p className="hint" style={{ margin: 0 }}>
-            Showing verified internship organizations across Ghana. Tap the map or search a town to position yourself and calculate distances.
-          </p>
-        )}
+        {placeMsg && <div className="alert info" role="status">{placeMsg}</div>}
       </div>
 
-      {/* Tabs for Mobile View */}
       <div className="tabs" role="tablist" aria-label="View toggle">
         <button
           role="tab"
@@ -376,7 +249,7 @@ export function VacancyExplorer() {
           className={`btn ${tab === 'map' ? 'btn-primary' : ''}`}
           onClick={() => setTab('map')}
         >
-          🗺 Interactive Map (OpenStreetMap)
+          🗺 Interactive Map
         </button>
         <button
           role="tab"
@@ -384,31 +257,19 @@ export function VacancyExplorer() {
           className={`btn ${tab === 'list' ? 'btn-primary' : ''}`}
           onClick={() => setTab('list')}
         >
-          🏢 Nearby Industries ({organizations?.length ?? '…'})
+          🏢 Map Organizations ({organizations?.length ?? '…'})
         </button>
       </div>
 
-      {/* Main Explorer View */}
       <div className="explorer">
-        {/* Organizations List Pane */}
-        <div data-hidden={tab === 'map'} id="list-pane">
-          {listPane}
-        </div>
-
-        {/* Map Pane with Leaflet & OpenStreetMap */}
+        <div data-hidden={tab === 'map'} id="list-pane">{listPane}</div>
         <div className="stack" data-hidden={tab === 'list'} id="map-pane">
           <div style={{ minHeight: 480, height: '560px', width: '100%' }}>
             <LeafletIndustryMap
               center={center}
-              userLocation={pinned ? center : null}
               organizations={organizations || []}
               selectedOrgId={selectedOrgId}
               onSelectOrg={(id) => setSelectedOrgId(id)}
-              onLocationPick={(loc) => {
-                setCenter(loc);
-                setPinned(true);
-                setGeoMsg('📍 Search center moved to selected map location.');
-              }}
             />
           </div>
         </div>

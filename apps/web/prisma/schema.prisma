@@ -18,12 +18,23 @@ enum Role {
   COMPANY
 }
 
+enum PublicationStatus {
+  DRAFT
+  INCOMPLETE
+  READY_FOR_REVIEW
+  PUBLISHED
+  UNPUBLISHED
+}
+
 enum VacancyStatus {
+  DRAFT
   OPEN
   CLOSED
+  ARCHIVED
 }
 
 enum ApplicationStatus {
+  DRAFT
   SUBMITTED
   REVIEWING
   SHORTLISTED
@@ -45,6 +56,33 @@ enum DocumentKind {
   EVAL_FORM
   EVAL_RESPONSE
   COMPANY_PHOTO
+  ACCEPTANCE_LETTER
+  COMPANY_LOGO
+  COMPANY_REG_DOC
+  WEEKLY_REPORT_ATTACHMENT
+  PROFILE_PHOTO
+  ISSUED_INTRO_LETTER
+  UNI_EVAL_SUBMISSION
+  CERTIFICATE_PDF
+}
+
+enum WeeklyReportStatus {
+  PENDING
+  APPROVED
+  CORRECTIONS_REQUESTED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum IntroLetterStatus {
+  DRAFT
+  REQUESTED
+  ISSUED
 }
 
 /* ───────────── Identity ───────────── */
@@ -52,6 +90,7 @@ enum DocumentKind {
 model User {
   id           String    @id @default(cuid())
   email        String    @unique
+  phone        String?   @unique // private account-recovery phone (E.164); never shown publicly
   passwordHash String
   role         Role
   fullName     String
@@ -61,12 +100,20 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  student       StudentProfile?
-  companyMember CompanyMember?
-  refreshTokens RefreshToken[]
-  documents     Document[]
-  applications  Application[]   @relation("StudentApplications")
-  messages      Message[]
+  student               StudentProfile?
+  companyMember         CompanyMember?
+  refreshTokens         RefreshToken[]
+  documents             Document[]
+  applications          Application[]          @relation("StudentApplications")
+  messages              Message[]
+  savedVacancies        SavedVacancy[]
+  introLetterRequests   IntroLetterRequest[]
+  evaluationSubmissions EvaluationSubmission[]
+  weeklyReports         WeeklyReport[]
+  notifications         Notification[]
+  reviews               InternshipReview[]
+  certificates          Certificate[]
+  passwordResetTokens   PasswordResetToken[]
 }
 
 model RefreshToken {
@@ -75,6 +122,7 @@ model RefreshToken {
   tokenHash String    @unique // SHA-256 of the opaque token; raw token is never stored
   expiresAt DateTime
   revokedAt DateTime?
+  remember  Boolean   @default(true) // false = session cookie, not persisted across browser restarts
   createdAt DateTime  @default(now())
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -82,50 +130,71 @@ model RefreshToken {
 }
 
 model StudentProfile {
-  id            String   @id @default(cuid())
-  userId        String   @unique
-  institution   String
-  program       String
-  level         Int
-  bio           String   @default("")
-  skills        String[]
-  portfolioUrl  String?
-  phone         String?
-  locationLabel String?
-  homeLat       Float?
-  homeLng       Float?
-  vacationLat   Float?
-  vacationLng   Float?
-  updatedAt     DateTime @updatedAt
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  studentIdNo       String?
+  institution       String
+  program           String
+  department        String   @default("")
+  level             Int
+  bio               String   @default("")
+  skills            String[]
+  preferredIndustry String   @default("")
+  preferredLocation String   @default("")
+  portfolioUrl      String?
+  phone             String?
+  photoUrl          String?
+  locationLabel     String?
+  homeLat           Float?
+  homeLng           Float?
+  vacationLat       Float?
+  vacationLng       Float?
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-/* ───────────── Companies ───────────── */
+/* ───────────── Companies / Organizations ───────────── */
 
 model Company {
-  id             String   @id @default(cuid())
-  name           String
-  overview       String   @default("")
-  industry       String
-  culture        String   @default("")
-  address        String   @default("")
-  digitalAddress String   @default("")
-  phone          String   @default("")
+  id                 String            @id @default(cuid())
+  name               String
+  logoUrl            String?
+  overview           String            @default("")
+  industry           String
+  culture            String            @default("")
+  address            String            @default("")
+  region             String            @default("")
+  city               String            @default("")
+  digitalAddress     String            @default("")
+  officialEmail      String            @default("")
+  phone              String            @default("")
+  hrContactName      String            @default("")
+  hrDesignation      String            @default("")
+  companySize        String            @default("")
+  internshipAreas    String[]
+  regDocId           String?
   lat                Float?
   lng                Float?
-  verificationStatus String   @default("VERIFIED")
+  verificationStatus String            @default("VERIFIED")
+  publicationStatus  PublicationStatus @default(DRAFT)
+  termsAccepted      Boolean           @default(false)
+  publishedAt        DateTime?
   linkedin           String?
-  twitter        String?
-  instagram      String?
-  facebook       String?
-  website        String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  twitter            String?
+  instagram          String?
+  facebook           String?
+  website            String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 
-  members     CompanyMember[]
-  photos      CompanyPhoto[]
-  departments Department[]
-  vacancies   Vacancy[]
+  members      CompanyMember[]
+  photos       CompanyPhoto[]
+  departments  Department[]
+  vacancies    Vacancy[]
+  reviews      InternshipReview[]
+  certificates Certificate[]
+
+  @@index([publicationStatus])
 }
 
 model CompanyMember {
@@ -148,13 +217,13 @@ model CompanyPhoto {
 }
 
 model Department {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   companyId      String
   name           String
-  description    String   @default("")
+  description    String    @default("")
   totalSlots     Int // exact number of intern/attachment slots this department offers
   requiredSkills String[]
-  company        Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company        Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   vacancies      Vacancy[]
 
   @@unique([companyId, name])
@@ -169,17 +238,35 @@ model Vacancy {
   slots                 Int
   slotsFilled           Int           @default(0)
   requiredSkills        String[]
+  eligiblePrograms      String[]
+  duration              String        @default("")
+  requirements          String        @default("")
+  deadline              DateTime?
+  locationText          String        @default("")
   applicantRequirements Json // ApplicantRequirements (see @internlink/shared)
   availableFrom         DateTime
   availableTo           DateTime
   status                VacancyStatus @default(OPEN)
   createdAt             DateTime      @default(now())
 
-  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  department   Department    @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  company      Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  department   Department     @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   applications Application[]
+  savedBy      SavedVacancy[]
 
   @@index([status, companyId])
+}
+
+model SavedVacancy {
+  id        String   @id @default(cuid())
+  studentId String
+  vacancyId String
+  createdAt DateTime @default(now())
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  vacancy   Vacancy  @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, vacancyId])
+  @@index([studentId])
 }
 
 /* ───────────── Files ───────────── */
@@ -212,30 +299,55 @@ model Application {
   introLetterDocId String
   cvDocId          String?
   studentIdDocId   String?
+  acceptanceDocId  String?
+  hrComment        String?
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
 
-  vacancy    Vacancy     @relation(fields: [vacancyId], references: [id], onDelete: Restrict)
-  student    User        @relation("StudentApplications", fields: [studentId], references: [id], onDelete: Restrict)
-  messages   Message[]
-  evaluation Evaluation?
+  vacancy       Vacancy            @relation(fields: [vacancyId], references: [id], onDelete: Restrict)
+  student       User               @relation("StudentApplications", fields: [studentId], references: [id], onDelete: Restrict)
+  messages      Message[]
+  evaluation    Evaluation?
+  weeklyReports WeeklyReport[]
+  attendance    AttendanceRecord[]
+  review        InternshipReview?
+  certificate   Certificate?
 
   @@unique([vacancyId, studentId])
   @@index([studentId])
 }
 
 model Message {
-  id            String    @id @default(cuid())
+  id            String      @id @default(cuid())
   applicationId String
   senderId      String
   body          String
-  createdAt     DateTime  @default(now())
+  createdAt     DateTime    @default(now())
   deliveredAt   DateTime?
   readAt        DateTime?
   application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   sender        User        @relation(fields: [senderId], references: [id], onDelete: Restrict)
 
   @@index([applicationId, createdAt])
+}
+
+/* ───────────── Pentecost University Introductory Letters ───────────── */
+
+model IntroLetterRequest {
+  id               String            @id @default(cuid())
+  studentId        String
+  targetCompany    String
+  targetDepartment String            @default("")
+  targetAddress    String            @default("")
+  purpose          String            @default("Industrial Attachment / Internship")
+  duration         String            @default("8–12 Weeks")
+  status           IntroLetterStatus @default(DRAFT)
+  issuedDocId      String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  student          User              @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, createdAt])
 }
 
 /* ───────────── Locked post-attachment evaluation ───────────── */
@@ -256,9 +368,144 @@ model Evaluation {
   submittedAt   DateTime?
   contentHash   String? // SHA-256 over canonical payload → tamper evidence
 
-  application Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  application          Application           @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  universitySubmission EvaluationSubmission?
 }
 
+model EvaluationSubmission {
+  id              String     @id @default(cuid())
+  evaluationId    String     @unique
+  studentId       String
+  submissionDocId String
+  notes           String     @default("")
+  submittedAt     DateTime   @default(now())
+  evaluation      Evaluation @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  student         User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+}
+
+/* ───────────── Monitoring: Weekly Reports & Attendance ───────────── */
+
+model WeeklyReport {
+  id              String             @id @default(cuid())
+  applicationId   String
+  studentId       String
+  weekNumber      Int
+  periodStart     DateTime
+  periodEnd       DateTime
+  activities      String
+  skillsAcquired  String             @default("")
+  challenges      String             @default("")
+  lessonsLearned  String             @default("")
+  comments        String             @default("")
+  attachmentDocId String?
+  status          WeeklyReportStatus @default(PENDING)
+  hrRemarks       String?
+  reviewedAt      DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  student     User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, weekNumber])
+  @@index([studentId, createdAt])
+}
+
+model AttendanceRecord {
+  id            String           @id @default(cuid())
+  applicationId String
+  recordedById  String
+  date          DateTime
+  checkIn       String           @default("")
+  checkOut      String           @default("")
+  status        AttendanceStatus
+  remarks       String           @default("")
+  createdAt     DateTime         @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, date])
+  @@index([applicationId, date])
+}
+
+/* ───────────── Notifications, Reviews & Certificates ───────────── */
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  link      String   @default("")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model InternshipReview {
+  id                String   @id @default(cuid())
+  applicationId     String   @unique
+  studentId         String
+  companyId         String
+  learningRating    Int
+  environmentRating Int
+  supervisionRating Int
+  developmentRating Int
+  overallRating     Int
+  comment           String   @default("")
+  hrFeedback        String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  student     User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+model Certificate {
+  id             String   @id @default(cuid())
+  applicationId  String   @unique
+  studentId      String
+  companyId      String
+  certificateNo  String   @unique
+  duration       String
+  completionDate DateTime
+  issuedByName   String
+  remarks        String   @default("")
+  issuedAt       DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  student     User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+}
+
+
+
+model PasswordResetToken {
+  id             String    @id @default(cuid())
+  userId         String
+  codeHash       String
+  expiresAt      DateTime
+  attempts       Int       @default(0)
+  consumedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  resetTokenHash String?
+  resetExpiresAt DateTime?
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@index([resetTokenHash])
+}
 /* ───────────── Audit (append-only; enforced by trigger) ───────────── */
 
 model AuditLog {

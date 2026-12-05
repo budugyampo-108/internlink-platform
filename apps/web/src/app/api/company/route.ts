@@ -1,10 +1,10 @@
-import { companyProfileSchema } from '@internlink/shared';
+import { companyDraftSchema, computeCompanyCompletion, type PublicationStatus } from '@internlink/shared';
 import { prisma } from '@/lib/db';
 import { ok, readJson, route, HttpError } from '@/lib/http';
 import { requireRole } from '@/lib/auth';
 import { audit } from '@/lib/audit';
 
-/** Company onboarding profile. Only members of THAT company can read/write it (companyId comes from the token, never the client). */
+/** Company profile management. Only members of THAT company can read/write it. */
 export const GET = route(async (req) => {
   const s = await requireRole(req, 'COMPANY');
   const company = await prisma.company.findUnique({
@@ -18,26 +18,54 @@ export const GET = route(async (req) => {
       },
     },
   });
-  return ok({ company });
+  if (!company) throw new HttpError(404, 'Organization not found', 'NOT_FOUND');
+  const completeness = computeCompanyCompletion(company);
+  return ok({ company, completeness });
 });
 
 export const PUT = route(async (req) => {
   const s = await requireRole(req, 'COMPANY');
-  const { photoDocIds, ...profile } = await readJson(req, companyProfileSchema);
+  const { photoDocIds, intent, verificationStatus: _vs, ...profile } = await readJson(req, companyDraftSchema);
 
   const docs = photoDocIds.length
     ? await prisma.document.findMany({ where: { id: { in: photoDocIds }, ownerId: s.userId, kind: 'COMPANY_PHOTO' } })
     : [];
   if (docs.length !== photoDocIds.length) throw new HttpError(400, 'One or more photos are invalid', 'VALIDATION');
 
+  const existing = await prisma.company.findUniqueOrThrow({ where: { id: s.companyId! } });
+
+  const completeness = computeCompanyCompletion({
+    ...existing,
+    ...profile,
+  });
+
+  let nextStatus: PublicationStatus = existing.publicationStatus as PublicationStatus;
+  if (existing.publicationStatus === 'PUBLISHED') {
+    // If already published and edited, keep published if complete, or flag incomplete if required fields were cleared
+    nextStatus = completeness.isComplete ? (intent === 'READY_FOR_REVIEW' ? 'READY_FOR_REVIEW' : 'PUBLISHED') : 'INCOMPLETE';
+  } else if (intent === 'DRAFT') {
+    nextStatus = completeness.isComplete ? 'READY_FOR_REVIEW' : 'DRAFT';
+  } else if (intent === 'READY_FOR_REVIEW') {
+    nextStatus = completeness.isComplete ? 'READY_FOR_REVIEW' : 'INCOMPLETE';
+  } else {
+    nextStatus = completeness.isComplete ? 'READY_FOR_REVIEW' : 'INCOMPLETE';
+  }
+
   const company = await prisma.$transaction(async (tx) => {
-    const c = await tx.company.update({ where: { id: s.companyId! }, data: profile });
+    const c = await tx.company.update({
+      where: { id: s.companyId! },
+      data: {
+        ...profile,
+        publicationStatus: nextStatus,
+      },
+    });
     await tx.companyPhoto.deleteMany({ where: { companyId: c.id } });
     if (docs.length) {
       await tx.companyPhoto.createMany({ data: docs.map((d) => ({ companyId: c.id, documentId: d.id, url: d.url })) });
     }
-    await audit(tx, req, s.userId, 'company.update', 'Company', c.id);
+    await audit(tx, req, s.userId, 'company.update', 'Company', c.id, { publicationStatus: nextStatus });
     return c;
   });
-  return ok({ company });
+
+  return ok({ company, completeness: computeCompanyCompletion(company) });
 });

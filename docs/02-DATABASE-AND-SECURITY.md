@@ -16,21 +16,37 @@ erDiagram
   User ||--o{ Application : "student applies"
   Application ||--o{ Message : chat
   Application ||--o| Evaluation : "one, locked after HR submit"
+  Evaluation ||--o| UniversitySubmission : "student uploads sealed copy"
+  Application ||--o{ WeeklyReport : "weekly progress"
+  Application ||--o{ AttendanceRecord : "daily attendance"
+  Application ||--o| InternshipReview : "student feedback"
+  Application ||--o| Certificate : "completion certificate"
+  User ||--o{ IntroLetterRequest : "intro letters"
   User ||--o{ Document : owns
+  User ||--o{ Notification : receives
   User ||--o{ RefreshToken : sessions
+  User ||--o{ PasswordResetToken : "password reset codes"
   AuditLog }o--o| User : actor
 ```
 
 | Table | Key points |
 |---|---|
-| `User` | `role` STUDENT/COMPANY, bcrypt hash, `failedLogins`/`lockedUntil` |
-| `StudentProfile` | institution, program, level, skills[], bio, portfolio, home & vacation lat/lng |
+| `User` | `role` STUDENT/COMPANY, bcrypt hash, `failedLogins`/`lockedUntil`, private `phone` (unique) used only for account recovery / SMS reset |
+| `StudentProfile` | institution, program, level, skills[], bio, portfolio, phone (synced to `User.phone`), home & vacation lat/lng |
 | `Company` | overview, industry, culture, address, **digitalAddress**, phone, lat/lng, linkedin/twitter/instagram/facebook/website |
 | `Department` | **`totalSlots`** (exact slots), `requiredSkills[]` |
 | `Vacancy` | `slots`, `slotsFilled`, `requiredSkills[]`, **`applicantRequirements` JSON** (program, level, institution, portfolio, availability, cv, studentId, coverNote), dates. CHECK `slotsFilled <= slots` |
 | `Application` | unique(vacancy, student); status machine in `@internlink/shared`; intro-letter / CV / ID document ids |
 | `Message` | per application; `deliveredAt`, `readAt` |
 | `Evaluation` | 1:1 with application; **immutable once `SUBMITTED`** |
+| `UniversitySubmission` | student-uploaded sealed evaluation copy + notes, one per evaluation |
+| `IntroLetterRequest` | target organization/department/address, purpose, duration, status (`DRAFT`/`REQUESTED`/`ISSUED`), optional issued document |
+| `WeeklyReport` | week number, period dates, activities, skills acquired, challenges, lessons learned, comments, optional attachment, status (`PENDING`/`APPROVED`/`CORRECTIONS_REQUESTED`), HR remarks |
+| `AttendanceRecord` | unique(application, date); present/absent/late/excused, check-in/out, remarks, recorded by |
+| `InternshipReview` | unique(application); five 1–5 ratings, public comment, HR feedback |
+| `Certificate` | unique(application); certificate number, duration, completion date, issuer name, remarks |
+| `Notification` | per-user title/body/link/type, read flag |
+| `PasswordResetToken` | hashed 6-digit code, 10-min expiry, attempt counter, resend cooldown; single-use reset token stored as a hash | 
 | `AuditLog` | append-only (DB trigger) |
 
 ## RBAC matrix
@@ -47,6 +63,12 @@ erDiagram
 | **Submit evaluation** | ✘ always | ✔ once | route + conditional UPDATE + DB trigger |
 | **Edit/delete submitted evaluation** | ✘ | ✘ | **No endpoint exists**; DB trigger rejects everyone |
 | Download a document | owner / own evaluation's HR copy | docs attached to its applications | `canReadDocument` → 404 |
+| Intro letter | ✔ generate/print/upload issued copy | ✘ | `requireRole('STUDENT')`; issued document must be caller-owned |
+| Weekly reports | ✔ create/edit while `PENDING` | ✔ approve / request correction | participant check via `loadParticipantApplication` |
+| Attendance | read own | record/upsert for own interns | unique(application, date); role-checked |
+| Internship review | ✔ once accepted/completed (upsert) | read + post public response | unique(application); company scoping |
+| Certificate | read own | issue once for accepted/completed intern | unique(application); company scoping |
+| Notifications | own only | own only | `userId` from session |
 
 ## The locked post-attachment evaluation — four layers
 
@@ -81,11 +103,17 @@ psql $DIRECT_URL -c "UPDATE \"Evaluation\" SET remarks='x' WHERE status='SUBMITT
 
 > **Honest limit:** a database superuser/table owner can `ALTER TABLE … DISABLE TRIGGER`. Run the app with a non-owner role and keep the owner credentials (used only for migrations — `DIRECT_URL`) out of the runtime environment where possible. The integrity hash is there to detect that kind of tampering.
 
+## Connection resilience (Neon / serverless Postgres)
+- `apps/web/src/lib/db.ts` configures interactive transactions with `{ maxWait: 10 s, timeout: 20 s }`; the Prisma defaults (2 s/5 s) are too tight when Neon wakes from suspend.
+- `withDbRetry()` retries `P1001`, `P1002`, `P1008`, `P1017`, `P2024`, `P2028` and initialization/connection-reset errors with backoff. Reset/forgot-password routes use it around each read and transaction.
+- When retries are exhausted, `toErrorResponse()` returns **503 `DB_UNAVAILABLE`** with `Retry-After: 3` instead of the generic `500 "Something went wrong"`.
+
 ## Security controls checklist
 
 | Area | Control (where) |
 |---|---|
 | Passwords | bcrypt-12; constant-time-ish compare for unknown emails; lockout 5 fails/15 min (`api/auth/login`) |
+| Password recovery | 6-digit OTP hashed (SHA-256 + pepper), 10-min expiry, ≤ 5 attempts, 60-s resend cooldown; delivered by email or SMS; SMS only to a `User.phone` already linked to the account (prevents sending a code to an attacker-supplied number); single-use hashed reset token (15 min); generic responses prevent account enumeration; refresh sessions revoked on reset (`api/auth/forgot-password*`, `api/auth/reset-password`, `lib/password-reset*.ts`, `lib/sms.ts`) |
 | Tokens | 15-min JWT (HS256, issuer + audience checked); refresh tokens random, hashed, rotated, reuse ⇒ revoke all (`lib/auth.ts`) |
 | Cookies | `httpOnly`, `Secure` (prod), `SameSite=Lax`; refresh cookie path-scoped to `/api/auth` |
 | CSRF | Origin / `Sec-Fetch-Site` check on cookie-authenticated mutations (`middleware.ts`); mobile uses Bearer |

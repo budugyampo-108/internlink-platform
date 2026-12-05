@@ -26,19 +26,20 @@ export const verifyPassword = (pw: string, hash: string | undefined) =>
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
-export type Tokens = { accessToken: string; refreshToken: string; expiresIn: number };
+export type Tokens = { accessToken: string; refreshToken: string; expiresIn: number; remember: boolean };
 
-export async function issueTokens(user: { id: string; role: Role }, companyId?: string): Promise<Tokens> {
+export async function issueTokens(user: { id: string; role: Role }, companyId?: string, remember = true): Promise<Tokens> {
   const refreshToken = randomBytes(48).toString('base64url');
   await prisma.refreshToken.create({
     data: {
       userId: user.id,
       tokenHash: sha256(refreshToken),
       expiresAt: new Date(Date.now() + REFRESH_TTL_SECONDS * 1000),
+      remember,
     },
   });
   const accessToken = await signAccessToken({ userId: user.id, role: user.role, companyId });
-  return { accessToken, refreshToken, expiresIn: ACCESS_TTL_SECONDS };
+  return { accessToken, refreshToken, expiresIn: ACCESS_TTL_SECONDS, remember };
 }
 
 /** Rotate a refresh token. Re-use of an already-rotated token revokes the whole family (theft signal). */
@@ -59,7 +60,7 @@ export async function rotateRefreshToken(raw: string): Promise<Tokens> {
     data: { revokedAt: new Date() },
   });
   if (claimed.count === 0) throw new HttpError(401, 'Invalid session', 'UNAUTHENTICATED'); // lost a race
-  return issueTokens(row.user, row.user.companyMember?.companyId);
+  return issueTokens(row.user, row.user.companyMember?.companyId, row.remember);
 }
 
 export async function revokeRefreshToken(raw: string | undefined) {
@@ -99,8 +100,12 @@ const base = {
 
 export function setAuthCookies(res: NextResponse, t: Tokens) {
   res.cookies.set(ACCESS_COOKIE, t.accessToken, { ...base, path: '/', maxAge: ACCESS_TTL_SECONDS });
-  // Refresh cookie only travels to the auth endpoints.
-  res.cookies.set(REFRESH_COOKIE, t.refreshToken, { ...base, path: '/api/auth', maxAge: REFRESH_TTL_SECONDS });
+  // Refresh cookie only travels to the auth endpoints. Unchecked "Remember me" = session cookie.
+  res.cookies.set(REFRESH_COOKIE, t.refreshToken, {
+    ...base,
+    path: '/api/auth',
+    ...(t.remember ? { maxAge: REFRESH_TTL_SECONDS } : {}),
+  });
 }
 
 export function clearAuthCookies(res: NextResponse) {

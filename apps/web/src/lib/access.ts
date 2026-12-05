@@ -31,20 +31,35 @@ export async function canReadDocument(docId: string, s: Session): Promise<boolea
   const doc = await prisma.document.findUnique({ where: { id: docId } });
   if (!doc) return false;
   if (doc.ownerId === s.userId) return true;
-  if (doc.kind === 'COMPANY_PHOTO') return true; // public gallery photos
+  if (doc.kind === 'COMPANY_PHOTO' || doc.kind === 'COMPANY_LOGO' || doc.kind === 'PROFILE_PHOTO') return true;
 
   if (s.role === 'COMPANY' && s.companyId) {
+    // Allow other HR members of the same company to view company registration doc
+    if (doc.kind === 'COMPANY_REG_DOC') {
+      const sameCompany = await prisma.companyMember.findFirst({
+        where: { userId: doc.ownerId, companyId: s.companyId },
+        select: { id: true },
+      });
+      if (sameCompany) return true;
+    }
+
     const linked = await prisma.application.findFirst({
       where: {
         vacancy: { companyId: s.companyId },
-        OR: [{ introLetterDocId: docId }, { cvDocId: docId }, { studentIdDocId: docId }, { evaluation: { formDocId: docId } }],
+        OR: [
+          { introLetterDocId: docId },
+          { cvDocId: docId },
+          { studentIdDocId: docId },
+          { acceptanceDocId: docId },
+          { evaluation: { formDocId: docId } },
+          { weeklyReports: { some: { attachmentDocId: docId } } },
+        ],
       },
       select: { id: true },
     });
     return Boolean(linked);
   }
   if (s.role === 'STUDENT') {
-    // Student may read the HR response attached to THEIR OWN evaluation (read-only).
     const linked = await prisma.evaluation.findFirst({
       where: { responseDocId: docId, application: { studentId: s.userId } },
       select: { id: true },

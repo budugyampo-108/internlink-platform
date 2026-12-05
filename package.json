@@ -3,7 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "description": "Student-to-Industry Internship & Attachment Platform (web + API + mobile)",
-  "workspaces": ["packages/*", "apps/web"],
+  "workspaces": [
+    "packages/*",
+    "apps/web"
+  ],
   "scripts": {
     "dev": "npm run dev -w @internlink/web",
     "build": "npm run build -w @internlink/web",
@@ -12,5 +15,7 @@
     "db:migrate:deploy": "npm run db:migrate:deploy -w @internlink/web",
     "db:seed": "npm run db:seed -w @internlink/web"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

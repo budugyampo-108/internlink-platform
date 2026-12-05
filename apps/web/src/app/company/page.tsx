@@ -1,7 +1,7 @@
-import { ApplicationList } from '@/components/ApplicationList';
+import { CompanyDashboard } from '@/components/dashboard/CompanyDashboard';
 
-export const metadata = { title: 'Applications' };
+export const metadata = { title: 'Organization Dashboard' };
 
 export default function CompanyHome() {
-  return <ApplicationList role="COMPANY" />;
+  return <CompanyDashboard />;
 }

@@ -48,3 +48,8 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 coverage/
+
+# Local dev mail outbox (password-reset test emails when SMTP is unset)
+.mail-outbox/
+# Local dev SMS outbox (password-reset test texts when no SMS provider is configured)
+.sms-outbox/

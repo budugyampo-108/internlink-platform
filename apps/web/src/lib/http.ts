@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ZodError, type ZodTypeAny, type z } from 'zod';
 import { Prisma } from '@prisma/client';
+import { isTransientDbError } from './db';
 
 export class HttpError extends Error {
   constructor(
@@ -73,6 +74,13 @@ export function toErrorResponse(e: unknown): NextResponse {
   if (e instanceof Prisma.PrismaClientKnownRequestError) {
     if (e.code === 'P2002') return NextResponse.json({ error: { code: 'CONFLICT', message: 'Already exists' } }, { status: 409 });
     if (e.code === 'P2025') return NextResponse.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, { status: 404 });
+  }
+  // Neon cold starts / transient network failures: ask the client to retry instead of a generic 500.
+  if (isTransientDbError(e)) {
+    return NextResponse.json(
+      { error: { code: 'DB_UNAVAILABLE', message: 'The database is temporarily unavailable. Please try again in a moment.' } },
+      { status: 503, headers: { 'Retry-After': '3' } },
+    );
   }
   // Database-level lock tripped (see 0002_integrity_locks) — surface as a clean 409.
   if (e instanceof Error && e.message.includes('EVALUATION_LOCKED')) {

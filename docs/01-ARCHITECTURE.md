@@ -56,6 +56,23 @@ flowchart LR
 5. Resource check (`loadParticipantApplication`) → **404** when caller is not a participant.
 6. Transaction: business write + `audit()` row commit atomically.
 7. Database triggers/CHECKs are the last line of defence.
+8. **Transient DB failures:** `withDbRetry()` retries connection/timeout errors (Neon wake-up, dropped sockets) with backoff; if the database is still unreachable the API returns `503 DB_UNAVAILABLE` + `Retry-After` instead of a generic 500. Interactive transactions use extended `maxWait`/`timeout` (`lib/db.ts`) so a cold start cannot abort a password-reset commit.
+
+## Password recovery channels
+
+`POST /api/auth/forgot-password` issues a hashed 6-digit code and tries email first; when email delivery reports failure it falls back to the account's linked `User.phone` (if present). `POST /api/auth/forgot-password/phone` issues the same code and delivers it by SMS. SMS is sent by `lib/sms.ts` through Twilio or Africa's Talking, or written to a git-ignored `.sms-outbox/` in development when no provider is configured. The verify and reset endpoints accept either `email` or `phone`; the code is always bound to an existing account, so a phone number cannot be used to hijack another user's account.
+
+## Dashboard surface
+
+Both dashboards share one `AppShell` (role-aware sidebar, unread badge, install prompt) and a common component library:
+
+- **Student:** `/student` dashboard, profile, opportunities, directory, map, applications + workspace, introductory letter, evaluations (form request + university submission), weekly reports, attendance, notifications, messages, reviews/certificates, settings.
+- **Company (HR):** `/company` dashboard, analytics/CSV export, profile + review/publish, vacancies/departments, applications + workspace, interns/certificates, weekly-report review, attendance management, evaluations, notifications, messages, settings.
+- **Role-aware workflow views** live in `components/workflows/` (`EvaluationsView`, `ReportsView`, `AttendanceView`) so student and HR see the same records with role-appropriate actions. `EvaluationPanel` remains the single locked-evaluation UI; the API and DB trigger enforce the lock.
+
+## PWA & caching strategy
+
+`public/sw.js` powers the installable PWA and the `/offline` fallback. It never caches `/api/*`, auth flows or document downloads. Navigations and `/_next/static/*` assets use **network-first** with a cache fallback only when offline. This matters because `next dev` reuses stable chunk URLs whose contents change on every edit; a cache-first worker would serve stale JS and crash hydration with `Cannot read properties of undefined (reading 'call')`. The service worker is disabled entirely in development (`PwaManager` unregisters any existing worker and clears caches), and in production it registers `/sw.js?v=2` with `updateViaCache: 'none'` and reloads once when a new worker takes control.
 
 ## Mobile ↔ backend boundary
 
