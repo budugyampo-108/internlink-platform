@@ -22,8 +22,9 @@ export const PUT = route(async (req) => {
   const s = await requireRole(req, 'STUDENT');
   const { fullName, ...profile } = await readJson(req, studentProfileSchema);
 
+  // Self-heal: older/incomplete accounts may be missing a StudentProfile row.
+  // Upsert so saving the profile never fails with "profile not found".
   const existing = await prisma.studentProfile.findUnique({ where: { userId: s.userId } });
-  if (!existing) throw new HttpError(404, 'Student profile not found', 'NOT_FOUND');
 
   // The profile phone doubles as the private account-recovery phone used for SMS
   // password reset. Reject a number already bound to a different account.
@@ -44,11 +45,37 @@ export const PUT = route(async (req) => {
         },
       });
     }
-    const updated = await tx.studentProfile.update({
-      where: { userId: s.userId },
-      data: profile,
-    });
-    await audit(tx, req, s.userId, 'student.profile_update', 'StudentProfile', updated.id);
+    const data = {
+      ...profile,
+      phone: profile.phone ?? null,
+      photoUrl: profile.photoUrl ?? null,
+      portfolioUrl: profile.portfolioUrl ?? null,
+    };
+    const updated = existing
+      ? await tx.studentProfile.update({ where: { userId: s.userId }, data })
+      : await tx.studentProfile.create({
+          data: {
+            userId: s.userId,
+            institution: profile.institution || 'Pentecost University',
+            program: profile.program || '',
+            department: profile.department || '',
+            level: profile.level ?? 100,
+            bio: profile.bio || '',
+            skills: profile.skills ?? [],
+            preferredIndustry: profile.preferredIndustry || '',
+            preferredLocation: profile.preferredLocation || '',
+            portfolioUrl: profile.portfolioUrl ?? null,
+            phone: profile.phone ?? null,
+            photoUrl: profile.photoUrl ?? null,
+            locationLabel: profile.locationLabel ?? null,
+            homeLat: profile.homeLat ?? null,
+            homeLng: profile.homeLng ?? null,
+            vacationLat: profile.vacationLat ?? null,
+            vacationLng: profile.vacationLng ?? null,
+            studentIdNo: profile.studentIdNo ?? null,
+          },
+        });
+    await audit(tx, req, s.userId, existing ? 'student.profile_update' : 'student.profile_create', 'StudentProfile', updated.id);
     return updated;
   });
 
