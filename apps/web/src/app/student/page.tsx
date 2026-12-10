@@ -93,47 +93,50 @@ export default function StudentDashboardPage() {
   return (
     <div className="stack">
       {/* Welcome & Student Academic Profile Banner */}
-      <section className="card">
-        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-          <div className="row" style={{ gap: '1rem', alignItems: 'center' }}>
+      <section className="card" style={{ background: 'linear-gradient(135deg, #ffffff 0%, #f7f8ff 55%, #eef6ff 100%)' }}>
+        <div className="page-hero">
+          <div className="page-hero-main">
             {st?.photoUrl ? (
               <img
                 src={st.photoUrl}
                 alt={user.fullName}
-                width={64}
-                height={64}
-                style={{ borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--line)' }}
+                width={68}
+                height={68}
+                style={{ borderRadius: '50%', objectFit: 'cover', border: '3px solid #fff', boxShadow: '0 6px 18px rgba(15,23,42,.12)', flexShrink: 0 }}
               />
             ) : (
               <div
                 aria-hidden
                 style={{
-                  width: 64,
-                  height: 64,
+                  width: 68,
+                  height: 68,
                   borderRadius: '50%',
-                  background: 'var(--brand-soft)',
-                  color: 'var(--brand)',
+                  background: 'linear-gradient(135deg, #4338ca, #6366f1)',
+                  color: '#fff',
                   display: 'grid',
                   placeItems: 'center',
-                  fontSize: '1.5rem',
+                  fontSize: '1.55rem',
                   fontWeight: 800,
+                  flexShrink: 0,
+                  boxShadow: '0 8px 20px rgba(67,56,202,.25)',
                 }}
               >
                 {user.fullName.charAt(0).toUpperCase()}
               </div>
             )}
-            <div>
-              <h1 style={{ fontSize: '1.5rem', margin: 0 }}>Welcome back, {user.fullName}</h1>
-              <p className="muted small" style={{ margin: '.2rem 0 0' }}>
+            <div className="page-hero-copy">
+              <p className="small" style={{ margin: 0, color: '#6366f1', fontWeight: 700, letterSpacing: '.02em' }}>Student Dashboard</p>
+              <h1 style={{ fontSize: 'clamp(1.35rem, 4vw, 1.9rem)', margin: '.15rem 0 0', lineHeight: 1.2 }}>Welcome back, {user.fullName.split(' ')[0] || user.fullName}</h1>
+              <p className="muted small" style={{ margin: '.35rem 0 0', lineHeight: 1.6 }}>
                 {st?.institution || 'Pentecost University'}
-                {st?.studentIdNo && <> · ID: <strong>{st.studentIdNo}</strong></>}
+                {st?.studentIdNo && <> · ID: <strong style={{ color: '#334155' }}>{st.studentIdNo}</strong></>}
                 {st?.program && <> · {st.program}</>}
                 {st?.level && <> · Level {st.level}</>}
               </p>
             </div>
           </div>
 
-          <div className="row" style={{ gap: '.5rem' }}>
+          <div className="page-hero-actions">
             <Link href="/student/profile" className="btn">Edit Profile</Link>
             <Link href="/student/opportunities" className="btn btn-primary">Browse Opportunities</Link>
           </div>

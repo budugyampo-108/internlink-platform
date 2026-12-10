@@ -136,44 +136,55 @@ export function AppShell({ role, children }: { role: 'STUDENT' | 'COMPANY'; chil
     window.location.assign('/login');
   }
 
+  const homeHref = role === 'STUDENT' ? '/student' : '/company';
+  const initials = (displayName || (role === 'STUDENT' ? 'Student' : 'HR'))
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
+
   return (
     <>
       <header className="topbar">
-        <div className="container" style={{ maxWidth: '100%', paddingInline: '1rem' }}>
-          <div className="row" style={{ gap: '.6rem' }}>
+        <div className="topbar-inner">
+          <div className="topbar-left">
             <button
               type="button"
-              className="btn btn-ghost menu-toggle"
+              className="btn btn-ghost menu-toggle topbar-icon-btn"
               aria-label="Toggle navigation menu"
               aria-expanded={sidebarOpen}
               onClick={() => setSidebarOpen((o) => !o)}
             >
-              ☰
+              <span aria-hidden style={{ fontSize: '1.2rem', lineHeight: 1 }}>☰</span>
             </button>
-            <Link href={role === 'STUDENT' ? '/student' : '/company'} className="brand">
+            <Link href={homeHref} className="brand">
               <span className="brand-mark" aria-hidden />
-              <span>Internship Portal</span>
+              <span className="brand-name">
+                <span className="brand-name-main">InternLink</span>
+                <span className="brand-name-sub">Student Internship Portal</span>
+              </span>
             </Link>
-            <span className="badge">{role === 'STUDENT' ? 'Student' : 'Organization HR'}</span>
+            <span className="badge role-pill">{role === 'STUDENT' ? 'Student' : 'Organization HR'}</span>
           </div>
 
-          <div className="row" style={{ gap: '.5rem' }}>
-            {displayName && <span className="small muted" style={{ fontWeight: 600 }}>{displayName}</span>}
-            <Link href={notifHref} className="btn btn-ghost" aria-label="Notifications" style={{ position: 'relative' }}>
-              🔔
-              {unreadCount > 0 && (
-                <span
-                  className="badge danger"
-                  style={{ fontSize: '.7rem', padding: '.08rem .4rem', marginLeft: '.15rem' }}
-                >
-                  {unreadCount}
-                </span>
-              )}
+          <div className="topbar-right">
+            {displayName && (
+              <div className="topbar-user" title={displayName}>
+                <span className="avatar" aria-hidden>{initials || 'U'}</span>
+                <span className="topbar-user-name">{displayName}</span>
+              </div>
+            )}
+            <Link href={notifHref} className="btn btn-ghost topbar-icon-btn notif-btn" aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}>
+              <span aria-hidden style={{ fontSize: '1.1rem' }}>🔔</span>
+              {unreadCount > 0 && <span className="notif-dot">{unreadCount > 99 ? '99+' : unreadCount}</span>}
             </Link>
-            <button type="button" className="btn btn-ghost" onClick={openInstallModal}>
-              📲 Install App
+            <button type="button" className="btn btn-ghost topbar-install" onClick={openInstallModal}>
+              <span aria-hidden>📲</span><span className="hide-mobile">Install App</span>
             </button>
-            <button type="button" className="btn" onClick={logout}>Sign out</button>
+            <button type="button" className="btn btn-ghost topbar-signout" onClick={logout}>
+              <span className="hide-mobile">Sign out</span><span className="show-mobile" aria-hidden>↪</span>
+            </button>
           </div>
         </div>
       </header>

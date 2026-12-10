@@ -1,4 +1,4 @@
-import { z } from 'zod';
+﻿import { z } from 'zod';
 import { studentEvaluationRequestSchema } from '@internlink/shared';
 import { prisma } from '@/lib/db';
 import { HttpError, ok, readJson, route } from '@/lib/http';
@@ -55,7 +55,7 @@ export const POST = route(async (req) => {
   await notifyCompanyMembers(app.vacancy.companyId, {
     type: 'EVALUATION_REQUESTED',
     title: `Evaluation Form Submitted: ${app.student.fullName}`,
-    body: `${app.student.fullName} submitted their evaluation report form for ${app.vacancy.title}. Please complete and seal the evaluation.`,
+    body: `${app.student.fullName} submitted their evaluation report form for ${app.vacancy.title}. Please complete and seal the official reporting form.`,
     link: `/company/evaluations`,
   });
 
