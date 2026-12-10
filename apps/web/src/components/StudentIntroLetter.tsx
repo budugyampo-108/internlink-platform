@@ -1,4 +1,5 @@
-﻿import Link from 'next/link';
+﻿"use client";
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { api, fmtDate } from '@/lib/client';
 import { uploadDocument } from '@/lib/upload-client';
@@ -292,3 +293,5 @@ export function StudentIntroLetter() {
     </div>
   );
 }
+
+
