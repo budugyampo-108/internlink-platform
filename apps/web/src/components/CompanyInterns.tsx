@@ -21,7 +21,7 @@ type Intern = {
     } | null;
   };
   evaluation: { status: string; universitySubmission: { id: string } | null } | null;
-  certificate: { id: string; certificateNo: string; issuedAt: string } | null;
+  certificate: { id: string; certificateNo: string; issuedAt: string; status?: 'VALID' | 'REVOKED' } | null;
   review: { id: string; overallRating: number } | null;
 };
 
@@ -195,7 +195,7 @@ export function CompanyInterns() {
             </details>
           )}
 
-          {!r.certificate ? (
+                    {!r.certificate ? (
             <details>
               <summary className="small" style={{ cursor: 'pointer', fontWeight: 600 }}>Issue completion certificate</summary>
               <div style={{ marginTop: '.6rem' }}>
@@ -203,11 +203,34 @@ export function CompanyInterns() {
               </div>
             </details>
           ) : (
-            <div className="alert ok">
-              ✓ Completion certificate issued on {fmtDate(r.certificate.issuedAt)} — No. {r.certificate.certificateNo}.
+            <div className={`alert ${r.certificate.status === 'REVOKED' ? 'warn' : 'ok'}`}>
+              <div className="row" style={{ justifyContent: 'space-between', gap: '.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div>
+                  {r.certificate.status === 'REVOKED' ? 'Certificate revoked' : 'Completion certificate issued'} on {fmtDate(r.certificate.issuedAt)} ? No. <span className="mono">{r.certificate.certificateNo}</span>.
+                  <div className="small muted" style={{ marginTop: '.2rem' }}>
+                    Status: <strong>{r.certificate.status === 'REVOKED' ? 'Revoked' : 'Valid'}</strong> ? <a href={`/verify/certificate/${encodeURIComponent(r.certificate.certificateNo)}`} target="_blank" rel="noreferrer">Public verification page / QR link</a>
+                  </div>
+                </div>
+                <button
+                  className={`btn ${r.certificate.status === 'REVOKED' ? 'btn-primary' : ''}`}
+                  type="button"
+                  onClick={async () => {
+                    const next = r.certificate?.status === 'REVOKED' ? 'VALID' : 'REVOKED';
+                    const reason = next === 'REVOKED' ? (window.prompt('Reason for revoking this certificate (optional):') ?? '') : '';
+                    if (next === 'REVOKED' && reason === null) return;
+                    try {
+                      await api('/api/certificates', { method: 'PATCH', json: { id: r.certificate!.id, status: next, reason } });
+                      await load();
+                    } catch (e) {
+                      alert(e instanceof Error ? e.message : 'Could not update certificate status');
+                    }
+                  }}
+                >
+                  {r.certificate.status === 'REVOKED' ? 'Mark as Valid' : 'Revoke certificate'}
+                </button>
+              </div>
             </div>
-          )}
-        </article>
+          )}        </article>
       ))}
     </div>
   );

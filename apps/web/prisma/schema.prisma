@@ -58,6 +58,8 @@ enum DocumentKind {
   COMPANY_PHOTO
   ACCEPTANCE_LETTER
   COMPANY_LOGO
+  COMPANY_SIGNATURE
+  COMPANY_STAMP
   COMPANY_REG_DOC
   WEEKLY_REPORT_ATTACHMENT
   PROFILE_PHOTO
@@ -77,6 +79,11 @@ enum AttendanceStatus {
   ABSENT
   LATE
   EXCUSED
+}
+
+enum CertificateStatus {
+  VALID
+  REVOKED
 }
 
 enum IntroLetterStatus {
@@ -159,6 +166,8 @@ model Company {
   id                 String            @id @default(cuid())
   name               String
   logoUrl            String?
+  signatureUrl       String?
+  stampUrl           String?
   overview           String            @default("")
   industry           String
   culture            String            @default("")
@@ -470,22 +479,26 @@ model InternshipReview {
 }
 
 model Certificate {
-  id             String   @id @default(cuid())
-  applicationId  String   @unique
+  id             String            @id @default(cuid())
+  applicationId  String            @unique
   studentId      String
   companyId      String
-  certificateNo  String   @unique
+  certificateNo  String            @unique
   duration       String
   completionDate DateTime
   issuedByName   String
-  remarks        String   @default("")
-  issuedAt       DateTime @default(now())
+  remarks        String            @default("")
+  status         CertificateStatus @default(VALID)
+  issuedAt       DateTime          @default(now())
+  revokedAt      DateTime?
+  revokedReason  String            @default("")
 
   application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   student     User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
   company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([studentId])
+  @@index([certificateNo])
 }
 
 

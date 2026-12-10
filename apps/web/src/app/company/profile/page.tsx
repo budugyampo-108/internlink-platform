@@ -22,6 +22,9 @@ const LeafletLocationPicker = dynamic(
 type Company = {
   id: string;
   name: string;
+  logoUrl: string | null;
+  signatureUrl: string | null;
+  stampUrl: string | null;
   overview: string | null;
   industry: string;
   culture: string | null;
@@ -56,6 +59,9 @@ export default function CompanyProfilePage() {
   const [lng, setLng] = useState<number | ''>('');
   const [verificationStatus, setVerificationStatus] = useState('VERIFIED');
   const [website, setWebsite] = useState('');
+  const [logoUrl, setLogoUrl] = useState('');
+  const [signatureUrl, setSignatureUrl] = useState('');
+  const [stampUrl, setStampUrl] = useState('');
 
   const [mapCenter, setMapCenter] = useState<LatLng>(DEFAULT_CENTER);
 
@@ -75,6 +81,9 @@ export default function CompanyProfilePage() {
           setLng(c.lng ?? '');
           setVerificationStatus(c.verificationStatus || 'VERIFIED');
           setWebsite(c.website || '');
+          setLogoUrl((c as any).logoUrl || '');
+          setSignatureUrl((c as any).signatureUrl || '');
+          setStampUrl((c as any).stampUrl || '');
           if (c.lat && c.lng) {
             setMapCenter({ lat: c.lat, lng: c.lng });
           }
@@ -111,6 +120,23 @@ export default function CompanyProfilePage() {
     setSuccess(`Location coordinates set to ${label}.`);
   }
 
+  async function uploadAsset(file: File, kind: 'COMPANY_LOGO' | 'COMPANY_SIGNATURE' | 'COMPANY_STAMP') {
+    if (file.size > 4 * 1024 * 1024) { setError('File must be under 4 MB.'); return; }
+    setBusy(true); setError(''); setSuccess('');
+    try {
+      const form = new FormData();
+      form.set('file', file);
+      form.set('kind', kind);
+      const res = await api<{ document: { downloadUrl: string } }>('/api/uploads', { method: 'POST', form });
+      if (kind === 'COMPANY_LOGO') setLogoUrl(res.document.downloadUrl);
+      if (kind === 'COMPANY_SIGNATURE') setSignatureUrl(res.document.downloadUrl);
+      if (kind === 'COMPANY_STAMP') setStampUrl(res.document.downloadUrl);
+      setSuccess('File uploaded. Click "Save Profile & Location to Database" to apply it.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed');
+    } finally { setBusy(false); }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -137,10 +163,13 @@ export default function CompanyProfilePage() {
           lat: Number(lat),
           lng: Number(lng),
           website: website ? (website.startsWith('http') ? website : `https://${website}`) : undefined,
+          logoUrl: logoUrl || null,
+          signatureUrl: signatureUrl || null,
+          stampUrl: stampUrl || null,
           photoDocIds: [],
         },
       });
-      setSuccess('Organization profile and geographical location saved to database successfully!');
+      setSuccess('Organization profile, location and certificate settings saved successfully!');
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.fields?.[0]?.message || err.message);
@@ -306,6 +335,29 @@ export default function CompanyProfilePage() {
         <div className="field">
           <label htmlFor="culture">Workplace Culture</label>
           <textarea id="culture" className="input" rows={2} maxLength={1500} placeholder="What should interns expect about your work environment?" value={culture} onChange={(e) => setCulture(e.target.value)} />
+        </div>
+
+        <h2 style={{ fontSize: '1.2rem', marginTop: '1rem' }}>Certificate Settings</h2>
+        <p className="small muted" style={{ marginTop: '-.25rem' }}>
+          Upload your organization logo, authorized signature, and official stamp. These appear on the student portal and on issued internship completion certificates (secure PDF download).
+          Use PNG images with transparent background for signature/stamp for best results.
+        </p>
+        <div className="grid-3" style={{ alignItems: 'start' }}>
+          <div className="field">
+            <label htmlFor="logoUpload">Organization logo</label>
+            {logoUrl ? <img src={logoUrl} alt="Organization logo" style={{ width: 96, height: 96, objectFit: 'contain', border: '1px solid var(--line)', borderRadius: 12, background: '#fff', padding: 6 }} /> : <div className="muted small">No logo uploaded</div>}
+            <input id="logoUpload" className="input" type="file" accept=".png,.jpg,.jpeg" onChange={(e) => e.target.files?.[0] && uploadAsset(e.target.files[0], 'COMPANY_LOGO')} />
+          </div>
+          <div className="field">
+            <label htmlFor="sigUpload">HR / authorized signature (transparent PNG)</label>
+            {signatureUrl ? <img src={signatureUrl} alt="Signature preview" style={{ width: 180, height: 72, objectFit: 'contain', border: '1px solid var(--line)', borderRadius: 12, background: '#fff', padding: 6 }} /> : <div className="muted small">No signature uploaded</div>}
+            <input id="sigUpload" className="input" type="file" accept=".png,.jpg,.jpeg" onChange={(e) => e.target.files?.[0] && uploadAsset(e.target.files[0], 'COMPANY_SIGNATURE')} />
+          </div>
+          <div className="field">
+            <label htmlFor="stampUpload">Organization stamp (transparent PNG)</label>
+            {stampUrl ? <img src={stampUrl} alt="Stamp preview" style={{ width: 110, height: 110, objectFit: 'contain', border: '1px solid var(--line)', borderRadius: 12, background: '#fff', padding: 6 }} /> : <div className="muted small">No stamp uploaded</div>}
+            <input id="stampUpload" className="input" type="file" accept=".png,.jpg,.jpeg" onChange={(e) => e.target.files?.[0] && uploadAsset(e.target.files[0], 'COMPANY_STAMP')} />
+          </div>
         </div>
 
         <button className="btn btn-primary btn-lg" style={{ width: '100%', marginTop: '1rem' }} disabled={busy}>

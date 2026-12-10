@@ -1,11 +1,11 @@
-/**
+﻿/**
  * Shared contracts: enums, state machine, completion calculators, and zod schemas
  * used by the web UI, API route handlers, and mobile app.
  * Strictly TWO user roles: STUDENT and COMPANY (HR). No university administrator role.
  */
 import { z } from 'zod';
 
-/* ───────────────────────── Enums & constants ───────────────────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Enums & constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 export const ROLES = ['STUDENT', 'COMPANY'] as const;
 export type Role = (typeof ROLES)[number];
@@ -58,6 +58,8 @@ export const DOCUMENT_KINDS = [
   'COMPANY_PHOTO',
   'ACCEPTANCE_LETTER',
   'COMPANY_LOGO',
+  'COMPANY_SIGNATURE',
+  'COMPANY_STAMP',
   'COMPANY_REG_DOC',
   'WEEKLY_REPORT_ATTACHMENT',
   'PROFILE_PHOTO',
@@ -83,6 +85,8 @@ export const UPLOAD_PERMISSIONS: Record<Role, DocumentKind[]> = {
     'COMPANY_PHOTO',
     'EVAL_RESPONSE',
     'COMPANY_LOGO',
+    'COMPANY_SIGNATURE',
+    'COMPANY_STAMP',
     'COMPANY_REG_DOC',
     'CERTIFICATE_PDF',
   ],
@@ -129,7 +133,7 @@ export const DEFAULT_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.
 export const DEFAULT_TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors';
 
-/* ───────────────────────── Field helpers ───────────────────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Field helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
@@ -209,7 +213,7 @@ export const skillList = z
 
 const cuid = z.string().min(20).max(40);
 
-/* ───────────────────────── Auth ───────────────────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Auth â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 const studentRegister = z.object({
   role: z.literal('STUDENT'),
@@ -294,13 +298,15 @@ export const resetPasswordSchema = z
     path: ['confirmPassword'],
   });
 
-/* ───────────────────────── Company, departments, vacancies ───────────────────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Company, departments, vacancies â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 /** Allows HR to save a draft / incomplete profile without blocking on optional/unfilled fields. */
 export const companyDraftSchema = z
   .object({
     name: safeText(120, 2),
     logoUrl: z.preprocess((v) => (v === '' ? null : v), z.string().max(500).nullable().optional()),
+    signatureUrl: z.preprocess((v) => (v === '' ? null : v), z.string().max(500).nullable().optional()),
+    stampUrl: z.preprocess((v) => (v === '' ? null : v), z.string().max(500).nullable().optional()),
     overview: safeText(3000).default(''),
     industry: safeText(80, 2),
     culture: safeText(1500).default(''),
@@ -411,7 +417,7 @@ export const departmentSchema = z
   })
   .strict();
 
-/** What the company requires from applicants — CV is NEVER compulsory by default. */
+/** What the company requires from applicants â€” CV is NEVER compulsory by default. */
 export const applicantRequirementsSchema = z
   .object({
     program: z.boolean().default(true),
@@ -434,7 +440,7 @@ export const vacancySchema = z
     slots: z.number().int().min(1).max(200),
     requiredSkills: skillList.default([]),
     eligiblePrograms: skillList.default([]),
-    duration: safeText(80).default('8–12 Weeks'),
+    duration: safeText(80).default('8â€“12 Weeks'),
     requirements: safeText(1500).default(''),
     deadline: z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.date().optional()),
     locationText: safeText(150).default(''),
@@ -490,7 +496,7 @@ export const vacancySearchSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
-/* ───────────────────────── Student profile & applications ───────────────────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Student profile & applications â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 export const studentProfileSchema = z
   .object({
@@ -537,11 +543,11 @@ export const applicationStatusSchema = z
   })
   .strict();
 
-/* ───────────────────────── Messaging ───────────────────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Messaging â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 export const messageSchema = z.object({ body: safeText(2000, 1) }).strict();
 
-/* ───────────────────────── Pentecost University Workflows ───────────────────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Pentecost University Workflows â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 export const introLetterRequestSchema = z
   .object({
@@ -549,7 +555,7 @@ export const introLetterRequestSchema = z
     targetDepartment: safeText(120).default(''),
     targetAddress: safeText(250).default(''),
     purpose: safeText(200).default('Industrial Attachment / Internship'),
-    duration: safeText(80).default('8–12 Weeks'),
+    duration: safeText(80).default('8â€“12 Weeks'),
     status: z.enum(['DRAFT', 'REQUESTED', 'ISSUED']).default('REQUESTED'),
     issuedDocId: cuid.optional(),
   })
@@ -626,7 +632,7 @@ export const evaluationSubmissionSchema = z
   })
   .strict();
 
-/* ───────────────────────── Evaluation (locked workflow) ───────────────────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Evaluation (locked workflow) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 const score = z.number().int().min(1).max(5);
 
@@ -674,7 +680,7 @@ export function canonicalEvaluationPayload(p: {
   ]);
 }
 
-/* ───────────────────────── Rule-based Recommendation Engine ───────────────────────── */
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Rule-based Recommendation Engine â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 export function scoreVacancyRecommendation(
   student: {
@@ -744,3 +750,4 @@ export function scoreVacancyRecommendation(
 
   return { score: total, reasons };
 }
+

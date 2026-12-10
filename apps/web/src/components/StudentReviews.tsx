@@ -33,8 +33,9 @@ type Certificate = {
   issuedAt: string;
   issuedByName: string;
   remarks: string | null;
+  status?: 'VALID' | 'REVOKED';
   student: { fullName: string };
-  company: { name: string; logoUrl: string | null; city: string; region: string };
+  company: { name: string; logoUrl: string | null; signatureUrl?: string | null; stampUrl?: string | null; city: string; region: string };
   application: { vacancy: { title: string; department: { name: string } } };
 };
 
@@ -263,6 +264,13 @@ export function StudentReviews() {
                 <div><span>Issued</span><strong>{fmtDate(c.issuedAt)}</strong></div>
               </div>
               {c.remarks && <p className="small" style={{ margin: 0 }}>{c.remarks}</p>}
+              <div className="row" style={{ justifyContent: 'space-between', gap: '.75rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <div className="row" style={{ gap: '.75rem', alignItems: 'center' }}>
+                  {c.company.signatureUrl ? <img src={c.company.signatureUrl} alt="HR signature" style={{ height: 44, objectFit: 'contain' }} /> : <span className="small muted">Signature on file</span>}
+                  {c.company.stampUrl ? <img src={c.company.stampUrl} alt="Company stamp" style={{ height: 56, width: 56, objectFit: 'contain' }} /> : null}
+                </div>
+                <div className="small muted" style={{ maxWidth: 320, textAlign: 'right' }}>Secure PDF includes a QR code for public verification.</div>
+              </div>
             </article>
           ))
         )}

@@ -52,10 +52,14 @@ export const PUT = route(async (req) => {
   }
 
   const company = await prisma.$transaction(async (tx) => {
+    const p: any = profile as any;
     const c = await tx.company.update({
       where: { id: s.companyId! },
       data: {
         ...profile,
+        logoUrl: p.logoUrl !== undefined ? (p.logoUrl || null) : existing.logoUrl,
+        signatureUrl: p.signatureUrl !== undefined ? (p.signatureUrl || null) : (existing as any).signatureUrl,
+        stampUrl: p.stampUrl !== undefined ? (p.stampUrl || null) : (existing as any).stampUrl,
         publicationStatus: nextStatus,
       },
     });

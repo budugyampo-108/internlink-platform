@@ -195,13 +195,13 @@ export function StudentIntroLetter() {
         <section className="card no-print">
           <h2 style={{ marginTop: 0 }}>Next step</h2>
           <p className="muted small" style={{ lineHeight: 1.8 }}>
-            Print this letter and submit it to the Student Support Office for the official signature/stamp, or attach the generated copy when applying.
-            After the office issues the signed copy, upload it here so your record stays complete.
+            Download/print this letter, then submit it to the Dean of Students / Student Support Office for official endorsement (signature and stamp).
+            After endorsement, upload the signed copy here so your record is complete and you can attach it to applications.
           </p>
           {selected && (
             <div className="stack" style={{ marginTop: '.75rem' }}>
               <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
-                <button className="btn btn-primary" onClick={() => window.print()}>Print / Save as PDF</button>
+                <button className="btn btn-primary" onClick={() => { document.body.classList.add('printing-intro-letter'); window.print(); setTimeout(() => document.body.classList.remove('printing-intro-letter'), 400); }}>Download / Save as PDF</button>
                 {selected.issuedDocId && <a className="btn" href={`/api/documents/${selected.issuedDocId}`} target="_blank" rel="noreferrer">Open official copy</a>}
               </div>
               <IssuedUpload key={selected.id} request={selected} onDone={load} />
@@ -212,7 +212,7 @@ export function StudentIntroLetter() {
 
       {selected && student && (
         <section className="stack">
-          <article className="printable-sheet" aria-label="Introductory letter preview">
+          <article className="printable-sheet print-sheet" id="intro-letter-print" aria-label="Introductory letter preview">
             {/* Official header (matches Pentecost University DOS format) */}
             <div style={{ textAlign: 'center', marginBottom: '1rem' }}>
               <div style={{ fontWeight: 800, fontSize: '1.15rem', letterSpacing: '.02em', textTransform: 'uppercase' }}>Pentecost University</div>
@@ -264,14 +264,14 @@ export function StudentIntroLetter() {
               Please provide a report on {student.fullName.includes(' ') ? 'him/her' : 'the student'} at the end of the attachment period.
             </p>
             <p className="small" style={{ lineHeight: 1.9, textAlign: 'justify' }}>
-              Thank you.
+              Thank you.  
             </p>
 
             <p className="small" style={{ marginTop: '2rem' }}>Yours faithfully,</p>
             <div style={{ height: 56 }} aria-hidden="true" />
             <div className="small" style={{ lineHeight: 1.7 }}>
-              <div style={{ fontWeight: 800 }}>REV. DR. EMMANUEL K. OFOSU</div>
-              <div style={{ fontWeight: 700 }}>DEAN OF STUDENTS</div>
+              <div style={{ fontWeight: 800 }}>REV. JACOB ASARE</div>
+              <div style={{ fontWeight: 700 }}>(DEAN OF STUDENTS)</div>
             </div>
 
             <div className="small" style={{ marginTop: '1.8rem', color: '#475569', lineHeight: 1.7 }}>

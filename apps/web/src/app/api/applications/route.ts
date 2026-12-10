@@ -48,7 +48,7 @@ export const GET = route(async (req) => {
         },
       },
       evaluation: { select: { status: true, universitySubmission: { select: { id: true } } } },
-      certificate: { select: { id: true, certificateNo: true, issuedAt: true } },
+      certificate: { select: { id: true, certificateNo: true, issuedAt: true, status: true } },
       review: { select: { id: true, overallRating: true } },
     },
   });

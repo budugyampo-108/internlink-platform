@@ -63,12 +63,31 @@ export function ChatPanel({ applicationId, counterpart }: { applicationId: strin
         {messages?.length === 0 && (
           <div className="empty"><h3>Say hello 👋</h3><p>Introduce yourself to {counterpart}. You can type or tap the microphone.</p></div>
         )}
-        {messages?.map((m) => {
+                {messages?.map((m) => {
           const mine = m.senderId === me;
           return (
             <div key={m.id} className={`bubble ${mine ? 'mine' : ''}`}>
-              {m.body}
-              <span className="meta">{time(m.createdAt)}{mine && ` · ${m.readAt ? 'Read' : m.deliveredAt ? 'Delivered' : 'Sent'}`}</span>
+              <div style={{ whiteSpace: 'pre-wrap' }}>{m.body}</div>
+              <div className="row" style={{ justifyContent: 'space-between', gap: '.5rem', alignItems: 'center' }}>
+                <span className="meta">{time(m.createdAt)}{mine && ` ? ${m.readAt ? 'Read' : m.deliveredAt ? 'Delivered' : 'Sent'}`}</span>
+                {mine && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ padding: '.1rem .35rem', minHeight: 28, fontSize: '.75rem', color: 'inherit' }}
+                    aria-label="Delete message"
+                    onClick={async () => {
+                      if (!confirm('Delete this message? This cannot be undone.')) return;
+                      try {
+                        await api(`/api/applications/${applicationId}/messages?id=${encodeURIComponent(m.id)}`, { method: 'DELETE' });
+                        setMessages((prev) => (prev ?? []).filter((x) => x.id !== m.id));
+                      } catch (e) {
+                        setError(e instanceof Error ? e.message : 'Could not delete message');
+                      }
+                    }}
+                  >Delete</button>
+                )}
+              </div>
             </div>
           );
         })}

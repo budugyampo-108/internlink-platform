@@ -66,3 +66,17 @@ export const POST = route<{ id: string }>(async (req, { params }) => {
 
   return ok({ message }, 201);
 });
+
+/** Delete a message the current user sent. */
+export const DELETE = route<{ id: string }>(async (req, { params }) => {
+  const s = await requireSession(req);
+  const app = await loadParticipantApplication(params.id, s);
+  const messageId = req.nextUrl.searchParams.get('id');
+  if (!messageId) throw new HttpError(400, 'Message id is required', 'VALIDATION');
+  const msg = await prisma.message.findUnique({ where: { id: messageId } });
+  if (!msg || msg.applicationId !== app.id) throw new HttpError(404, 'Message not found', 'NOT_FOUND');
+  if (msg.senderId !== s.userId) throw new HttpError(403, 'You can only delete messages you sent', 'FORBIDDEN');
+  await prisma.message.delete({ where: { id: msg.id } });
+  return ok({ deleted: true, id: msg.id });
+});
+

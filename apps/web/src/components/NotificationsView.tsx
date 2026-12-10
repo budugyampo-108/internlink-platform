@@ -84,13 +84,21 @@ export function NotificationsView() {
             <div className="row" style={{ gap: '.4rem' }}>
               {n.link && (
                 <Link href={n.link} className="btn btn-primary" onClick={() => !n.isRead && markRead(n.id)}>
-                  Open →
+                  Open ?
                 </Link>
               )}
               {!n.isRead && (
                 <button className="btn btn-ghost" onClick={() => markRead(n.id)}>Mark read</button>
               )}
-            </div>
+              <button
+                className="btn btn-ghost"
+                style={{ color: 'var(--danger, #b91c1c)' }}
+                onClick={async () => {
+                  if (!confirm('Delete this notification?')) return;
+                  await api(`/api/notifications/${n.id}`, { method: 'DELETE' });
+                  await load();
+                }}
+              >Delete</button>            </div>
           </div>
         </article>
       ))}

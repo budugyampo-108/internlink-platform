@@ -268,6 +268,23 @@ export function CompanyDashboard() {
           <div className="progress-fill" style={{ width: `${progress}%` }} />
         </div>
       </div>
+
+      <section className="card stack">
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
+          <div>
+            <h2 style={{ fontSize: '1.15rem', margin: 0 }}>Certificate Settings</h2>
+            <p className="muted small" style={{ margin: '.35rem 0 0', lineHeight: 1.7 }}>
+              Upload your organization logo, authorized signature, and official stamp. These are used on your published profile and on student completion certificates (secure PDF download).
+            </p>
+          </div>
+          <Link href="/company/profile" className="btn btn-primary">Open Certificate Settings</Link>
+        </div>
+        <div className="row" style={{ gap: '.75rem', flexWrap: 'wrap' }}>
+          <span className="badge">{company.logoUrl ? 'Logo uploaded' : 'Logo missing'}</span>
+          <span className="badge">Signature & stamp managed in profile</span>
+          <span className="muted small">Tip: use transparent PNG for signature/stamp.</span>
+        </div>
+      </section>
     </div>
   );
 }

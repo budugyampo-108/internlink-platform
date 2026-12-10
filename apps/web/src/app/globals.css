@@ -394,11 +394,16 @@ dialog.confirm::backdrop { background: rgba(15, 23, 42, .55); }
 .printable-sheet input.input, .printable-sheet textarea.input { min-height: 38px; }
 
 @media print {
-  .topbar, .dash-sidebar, .no-print, button, .btn { display: none !important; }
-  .dash-layout { display: block; }
-  .dash-main { padding: 0; max-width: 100%; }
-  body { background: #fff; }
-  .card, .printable-sheet { box-shadow: none; border: 1px solid #cbd5e1; }
+  .topbar, .dash-sidebar, .no-print, button, .btn, .alert, nav, .dash-topbar { display: none !important; }
+  .dash-layout { display: block !important; }
+  .dash-main { padding: 0 !important; max-width: 100% !important; margin: 0 !important; }
+  body { background: #fff !important; }
+  .card, .printable-sheet { box-shadow: none !important; border: none !important; }
+  /* When printing intro letter, show only the letter sheet */
+  body.printing-intro-letter * { visibility: hidden !important; }
+  body.printing-intro-letter #intro-letter-print,
+  body.printing-intro-letter #intro-letter-print * { visibility: visible !important; }
+  body.printing-intro-letter #intro-letter-print { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0; }
 }
 
 /* â”€â”€â”€â”€â”€â”€â”€â”€â”€ Motion preferences â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
