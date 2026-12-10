@@ -216,8 +216,9 @@ export function CompanyInterns() {
                   type="button"
                   onClick={async () => {
                     const next = r.certificate?.status === 'REVOKED' ? 'VALID' : 'REVOKED';
-                    const reason = next === 'REVOKED' ? (window.prompt('Reason for revoking this certificate (optional):') ?? '') : '';
-                    if (next === 'REVOKED' && reason === null) return;
+                    const reasonInput = next === 'REVOKED' ? window.prompt('Reason for revoking this certificate (optional):') : '';
+                    if (next === 'REVOKED' && reasonInput === null) return;
+                    const reason = reasonInput ?? '';
                     try {
                       await api('/api/certificates', { method: 'PATCH', json: { id: r.certificate!.id, status: next, reason } });
                       await load();
