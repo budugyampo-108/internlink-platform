@@ -194,6 +194,7 @@ export function EvaluationPanel({ applicationId, role, applicationStatus, onChan
       {(ev || false) && (
         <div className="printable-sheet" style={{ padding: "1.25rem" }}>
           <div style={{ textAlign: "center", marginBottom: ".75rem" }}>
+            <img src="/pu-logo.jpg" alt="Pentecost University logo" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: '50%', border: '1px solid #e5e7eb', margin: '0 auto .45rem', display: 'block' }} />
             <div style={{ fontWeight: 800, fontSize: "1rem", textTransform: "uppercase" }}>Pentecost University</div>
             <div className="small muted">P. O. Box KN 1739, Kaneshie &nbsp;|&nbsp; Tel: 03032417057/8 &nbsp;|&nbsp; www.pentvars.edu.gh</div>
           </div>

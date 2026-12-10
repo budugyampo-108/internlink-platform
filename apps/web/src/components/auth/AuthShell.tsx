@@ -26,17 +26,22 @@ export function AuthShell({
       }}
     >
       <Container maxWidth="lg">
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={2} sx={{ mb: 3 }}>
           <Link href="/" style={{ textDecoration: 'none', color: 'inherit' }}>
-            <Stack direction="row" spacing={1.2} alignItems="center">
+            <Stack direction="row" spacing={1.5} alignItems="center">
               <Box
-                aria-hidden
+                component="img"
+                src="/pu-logo.jpg"
+                alt="Pentecost University logo"
                 sx={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 2.2,
-                  background: 'linear-gradient(135deg, #4338ca, #0d9488)',
-                  boxShadow: '0 8px 24px rgba(67,56,202,.28)',
+                  width: 56,
+                  height: 56,
+                  borderRadius: '50%',
+                  objectFit: 'cover',
+                  border: '2px solid #e5e7eb',
+                  bgcolor: '#fff',
+                  boxShadow: '0 8px 24px rgba(15,23,42,.10)',
+                  flexShrink: 0,
                 }}
               />
               <Box>
@@ -44,7 +49,7 @@ export function AuthShell({
                   InternLink
                 </Typography>
                 <Typography fontSize={12} color="text.secondary">
-                  Student Internship Portal
+                  Pentecost University &bull; Student Internship Portal
                 </Typography>
               </Box>
             </Stack>

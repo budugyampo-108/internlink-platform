@@ -159,10 +159,10 @@ export function AppShell({ role, children }: { role: 'STUDENT' | 'COMPANY'; chil
               <span aria-hidden style={{ fontSize: '1.2rem', lineHeight: 1 }}>☰</span>
             </button>
             <Link href={homeHref} className="brand">
-              <span className="brand-mark" aria-hidden />
+              <img src="/pu-logo.jpg" alt="Pentecost University logo" style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', border: '1px solid #e5e7eb', background: '#fff', flexShrink: 0 }} />
               <span className="brand-name">
                 <span className="brand-name-main">InternLink</span>
-                <span className="brand-name-sub">Student Internship Portal</span>
+                <span className="brand-name-sub">Pentecost University</span>
               </span>
             </Link>
             <span className="badge role-pill">{role === 'STUDENT' ? 'Student' : 'Organization HR'}</span>

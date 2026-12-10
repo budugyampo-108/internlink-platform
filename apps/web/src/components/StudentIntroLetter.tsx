@@ -215,6 +215,7 @@ export function StudentIntroLetter() {
           <article className="printable-sheet print-sheet" id="intro-letter-print" aria-label="Introductory letter preview">
             {/* Official header (matches Pentecost University DOS format) */}
             <div style={{ textAlign: 'center', marginBottom: '1rem' }}>
+              <img src="/pu-logo.jpg" alt="Pentecost University logo" style={{ width: 74, height: 74, objectFit: 'cover', borderRadius: '50%', border: '1px solid #dbe3f0', margin: '0 auto .4rem', display: 'block' }} />
               <div style={{ fontWeight: 800, fontSize: '1.15rem', letterSpacing: '.02em', textTransform: 'uppercase' }}>Pentecost University</div>
               <div className="small muted">P. O. Box KN 1739, Kaneshie, Accra</div>
               <div className="small muted">Tel: +233 (0)30 241 7057 / 8 &nbsp;|&nbsp; www.pentvars.edu.gh</div>

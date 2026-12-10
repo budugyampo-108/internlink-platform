@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../src/auth';
 
 export default function Login() {
@@ -22,11 +22,15 @@ export default function Login() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 20, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: 'center', marginBottom: 18 }}>
-            <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: '#4338ca', alignItems: 'center', justifyContent: 'center', shadowColor: '#4338ca', shadowOpacity: 0.25, shadowRadius: 12, elevation: 6 }}>
-              <Text style={{ color: '#fff', fontSize: 28, fontWeight: '800' }}>iL</Text>
-            </View>
+            <Image
+              source={require('../assets/pu-logo.jpg')}
+              accessibilityLabel="Pentecost University logo"
+              style={{ width: 88, height: 88, borderRadius: 44, borderWidth: 2, borderColor: '#e5e7eb', backgroundColor: '#fff' }}
+              resizeMode="cover"
+            />
             <Text accessibilityRole="header" style={{ fontSize: 32, fontWeight: '800', color: '#0f172a', marginTop: 14 }}>InternLink</Text>
-            <Text style={{ color: '#475569', marginTop: 6, textAlign: 'center', lineHeight: 22 }}>Find internships, manage applications, and stay connected ? wherever you are.</Text>
+            <Text style={{ color: '#334155', marginTop: 4, textAlign: 'center', fontWeight: '600' }}>Pentecost University</Text>
+            <Text style={{ color: '#475569', marginTop: 6, textAlign: 'center', lineHeight: 22 }}>Find internships, manage applications, and stay connected wherever you are.</Text>
           </View>
 
           <View style={{ backgroundColor: '#ffffff', borderRadius: 24, padding: 20, gap: 12, shadowColor: '#0f172a', shadowOpacity: 0.08, shadowRadius: 18, elevation: 4 }}>
