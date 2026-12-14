@@ -96,6 +96,7 @@ export function EvaluationPanel({ applicationId, role, applicationStatus, onChan
   // Official form state (HR fills)
   const [factors, setFactors] = useState<Record<string, number>>({});
   const [assessorName, setAssessorName] = useState("");
+  const [assessorDesignation, setAssessorDesignation] = useState("");
   const [assessorDate, setAssessorDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [problemsFaced, setProblemsFaced] = useState<"YES" | "NO" | "">("");
   const [problemDetails, setProblemDetails] = useState("");
@@ -130,6 +131,7 @@ export function EvaluationPanel({ applicationId, role, applicationStatus, onChan
     lines.push(`Area for improvement: ${improvements.trim()}`);
     if (generalRemarks.trim()) lines.push(`Additional remarks: ${generalRemarks.trim()}`);
     lines.push(`Name of Assessor: ${assessorName.trim()}`);
+    if (assessorDesignation.trim()) lines.push(`Designation: ${assessorDesignation.trim()}`);
     lines.push(`Date: ${assessorDate}`);
     return lines.join("\n");
   }
@@ -192,7 +194,7 @@ export function EvaluationPanel({ applicationId, role, applicationStatus, onChan
       {!ev && (applicationStatus === "COMPLETED" || applicationStatus === "ACCEPTED") && role === "COMPANY" && <p className="muted">Waiting for the student to send their evaluation form.</p>}
 
       {(ev || false) && (
-        <div className="printable-sheet" style={{ padding: "1.25rem" }}>
+        <div className="printable-sheet eval-print-sheet" id={`eval-sheet-${applicationId}`} style={{ padding: "1.25rem" }}>
           <div style={{ textAlign: "center", marginBottom: ".75rem" }}>
             <img src="/pu-logo.jpg" alt="Pentecost University logo" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: '50%', border: '1px solid #e5e7eb', margin: '0 auto .45rem', display: 'block' }} />
             <div style={{ fontWeight: 800, fontSize: "1rem", textTransform: "uppercase" }}>Pentecost University</div>
@@ -332,6 +334,10 @@ export function EvaluationPanel({ applicationId, role, applicationStatus, onChan
                     <input id={`assessor-${applicationId}`} className="input" value={assessorName} onChange={(e) => setAssessorName(e.target.value)} required />
                   </div>
                   <div className="field">
+                    <label htmlFor={`assessordesig-${applicationId}`}>Assessor Designation / Job Title</label>
+                    <input id={`assessordesig-${applicationId}`} className="input" value={assessorDesignation} onChange={(e) => setAssessorDesignation(e.target.value)} placeholder="e.g. Supervisor / HR Manager" />
+                  </div>
+                  <div className="field">
                     <label htmlFor={`assessdate-${applicationId}`}>Date *</label>
                     <input id={`assessdate-${applicationId}`} className="input" type="date" value={assessorDate} onChange={(e) => setAssessorDate(e.target.value)} required />
                   </div>
@@ -367,6 +373,28 @@ export function EvaluationPanel({ applicationId, role, applicationStatus, onChan
 
       {ev && !ev.locked && role !== "COMPANY" && (
         <p className="hint">Status: waiting for HR to complete and seal the official reporting form.</p>
+      )}
+
+      {ev && locked && (
+        <div className="row no-print" style={{ gap: ".5rem", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              document.body.classList.add("printing-evaluation");
+              const el = document.getElementById(`eval-sheet-${applicationId}`);
+              if (el) el.setAttribute("data-print-target", "true");
+              window.print();
+              setTimeout(() => {
+                document.body.classList.remove("printing-evaluation");
+                if (el) el.removeAttribute("data-print-target");
+              }, 400);
+            }}
+          >
+            Download / Print Official Evaluation (PDF)
+          </button>
+          {ev.responseDocId && <a className="btn" href={`/api/documents/${ev.responseDocId}`} target="_blank" rel="noreferrer">Download HR Uploaded Copy</a>}
+        </div>
       )}
     </section>
   );

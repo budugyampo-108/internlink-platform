@@ -201,7 +201,7 @@ export default function StudentOpportunitiesPage() {
                   {isSaved ? '★ Saved' : '☆ Save'}
                 </button>
                 <Link href={`/student/directory?org=${v.companyId}`} className="btn">Organization Profile</Link>
-                <Link href={`/student/apply/${v.id}`} className="btn btn-primary">Apply with Intro Letter →</Link>
+                <Link href={`/student/apply/${v.id}`} className="btn btn-primary">Apply (Upload Intro Letter)</Link>
               </div>
             </div>
           </article>

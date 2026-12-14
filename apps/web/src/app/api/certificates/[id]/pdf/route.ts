@@ -1,64 +1,14 @@
 import { prisma } from '@/lib/db';
 import { HttpError, route } from '@/lib/http';
 import { requireSession } from '@/lib/auth';
-import { qrMatrix } from '@/lib/qr';
 
 function esc(s: string) {
-  return s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-}
-
-function text(x: number, y: number, size: number, s: string, bold = false) {
-  const font = bold ? '/F2' : '/F1';
-  return `BT ${font} ${size} Tf ${x} ${y} Td (${esc(s)}) Tj ET`;
-}
-
-function line(x1: number, y1: number, x2: number, y2: number) {
-  return `${x1} ${y1} m ${x2} ${y2} l S`;
-}
-
-function qrDrawing(url: string, x: number, y: number, size: number) {
-  const m = qrMatrix(url);
-  const n = m.length;
-  const quiet = 4;
-  const total = n + quiet * 2;
-  const cell = size / total;
-  const rects: string[] = [];
-  // white background/quiet zone
-  rects.push(`${x} ${y} ${size} ${size} re f`);
-  rects.push('0 0 0 rg');
-  for (let r = 0; r < n; r++) {
-    for (let c = 0; c < n; c++) {
-      if (!m[r][c]) continue;
-      const px = x + (c + quiet) * cell;
-      // PDF y grows up; QR row 0 is top
-      const py = y + size - (r + quiet + 1) * cell;
-      rects.push(`${px.toFixed(2)} ${py.toFixed(2)} ${Math.max(cell, 0.8).toFixed(2)} ${Math.max(cell, 0.8).toFixed(2)} re f`);
-    }
-  }
-  return rects.join('\n');
-}
-
-function buildPdf(lines: string[]) {
-  const content = lines.join('\n');
-  const final: string[] = [];
-  final.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'); //1
-  final.push(`<< /Type /Pages /Kids [4 0 R] /Count 1 >>`); //2
-  final.push('<< /Type /Catalog /Pages 2 0 R >>'); //3
-  final.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 1 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`); //4
-  final.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'); //5
-  final.push(`<< /Length ${Buffer.byteLength(content, 'utf8')} >>\nstream\n${content}\nendstream`); //6
-  let pdf = '%PDF-1.4\n%\xFF\xFF\xFF\xFF\n';
-  const offsets: number[] = [0];
-  for (let i = 0; i < final.length; i++) {
-    offsets.push(Buffer.byteLength(pdf, 'utf8'));
-    pdf += `${i + 1} 0 obj\n${final[i]}\nendobj\n`;
-  }
-  const xrefPos = Buffer.byteLength(pdf, 'utf8');
-  pdf += `xref\n0 ${final.length + 1}\n`;
-  pdf += '0000000000 65535 f \n';
-  for (let i = 1; i < offsets.length; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
-  pdf += `trailer\n<< /Size ${final.length + 1} /Root 3 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
-  return Buffer.from(pdf, 'utf8');
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export const GET = route<{ id: string }>(async (req, { params }) => {
@@ -67,7 +17,7 @@ export const GET = route<{ id: string }>(async (req, { params }) => {
     where: { id: params.id },
     include: {
       student: { select: { id: true, fullName: true, student: { select: { studentIdNo: true, program: true, institution: true } } } },
-      company: { select: { id: true, name: true, logoUrl: true, signatureUrl: true, stampUrl: true, city: true, region: true } },
+      company: { select: { id: true, name: true, logoUrl: true, signatureUrl: true, stampUrl: true, city: true, region: true, hrContactName: true, hrDesignation: true } },
       application: { select: { vacancy: { select: { title: true, department: { select: { name: true } } } } } },
     },
   });
@@ -80,59 +30,144 @@ export const GET = route<{ id: string }>(async (req, { params }) => {
   const companyName = cert.company.name || 'Organization';
   const role = cert.application.vacancy.title;
   const dept = cert.application.vacancy.department.name;
-  const completion = new Date(cert.completionDate).toDateString();
-  const issued = new Date(cert.issuedAt).toDateString();
+  const completion = new Date(cert.completionDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const issued = new Date(cert.issuedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const place = [cert.company.city, cert.company.region].filter(Boolean).join(', ') || 'Ghana';
   const verifyUrl = `${new URL(req.url).origin}/verify/certificate/${encodeURIComponent(cert.certificateNo)}`;
+  const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(verifyUrl)}`;
+  const logo = cert.company.logoUrl ? `<img src="${esc(cert.company.logoUrl)}" alt="Organization logo" style="width:84px;height:84px;object-fit:contain;border-radius:10px;border:1px solid #e5e7eb;background:#fff;padding:6px" />` : `<div style="width:84px;height:84px;border-radius:10px;border:1px solid #e5e7eb;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px">Logo</div>`;
+  const signature = cert.company.signatureUrl ? `<img src="${esc(cert.company.signatureUrl)}" alt="Authorized signature" style="max-height:64px;max-width:220px;object-fit:contain;display:block;margin:0 auto 4px" />` : `<div style="height:64px"></div>`;
+  const stamp = cert.company.stampUrl ? `<img src="${esc(cert.company.stampUrl)}" alt="Official stamp" style="width:110px;height:110px;object-fit:contain;opacity:.92" />` : `<div style="width:110px;height:110px;border:1px dashed #cbd5e1;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:11px;margin:0 auto">Official Stamp</div>`;
+  const statusColor = cert.status === 'VALID' ? '#065f46' : '#991b1b';
+  const statusBg = cert.status === 'VALID' ? '#d1fae5' : '#fee2e2';
+  const hrDesignation = cert.company.hrDesignation || 'Authorized HR / Supervisor';
 
-  const L: string[] = [];
-  // border
-  L.push('2 w'); L.push(line(36, 36, 559, 36)); L.push(line(559, 36, 559, 806)); L.push(line(559, 806, 36, 806)); L.push(line(36, 806, 36, 36));
-  L.push('0.5 w'); L.push(line(48, 48, 547, 48)); L.push(line(547, 48, 547, 794)); L.push(line(547, 794, 48, 794)); L.push(line(48, 794, 48, 48));
-  L.push(text(297 - (companyName.length * 4), 740, 18, companyName.toUpperCase(), true));
-  L.push(text(220, 718, 10, place, false));
-  L.push(text(170, 680, 24, 'CERTIFICATE OF COMPLETION', true));
-  L.push(text(205, 658, 11, 'Internship / Industrial Attachment', false));
-  L.push(line(150, 645, 445, 645));
-  L.push(text(250, 610, 11, 'This is to certify that', false));
-  L.push(text(297 - (studentName.length * 5), 575, 22, studentName, true));
-  L.push(line(140, 562, 455, 562));
-  const line1 = `has successfully completed an internship/attachment as`;
-  L.push(text(297 - (line1.length * 2.7), 535, 11, line1, false));
-  L.push(text(297 - (role.length * 3.2), 510, 14, role, true));
-  L.push(text(297 - ((`Department: ${dept}`).length * 2.6), 488, 10, `Department: ${dept}`, false));
-  L.push(text(297 - ((`at ${companyName}`).length * 2.8), 468, 11, `at ${companyName}`, false));
-  L.push(text(120, 420, 10, `Duration: ${cert.duration}`, false));
-  L.push(text(120, 400, 10, `Completion Date: ${completion}`, false));
-  L.push(text(120, 380, 10, `Certificate No: ${cert.certificateNo}`, false));
-  L.push(text(120, 360, 10, `Issued: ${issued}`, false));
-  L.push(text(120, 340, 10, `Status: ${cert.status === 'VALID' ? 'Valid' : 'Revoked'}`, false));
-  if (cert.remarks) {
-    const rem = cert.remarks.slice(0, 90);
-    L.push(text(120, 320, 10, `Remarks: ${rem}`, false));
-  }
-  L.push(line(120, 180, 280, 180));
-  L.push(text(120, 165, 10, cert.issuedByName, true));
-  L.push(text(120, 150, 9, 'Authorized HR / Supervisor', false));
-  L.push(line(350, 180, 500, 180));
-  L.push(text(350, 165, 10, 'Official Stamp / Signature', true));
-  L.push(text(350, 150, 9, companyName, false));
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Certificate - ${esc(cert.certificateNo)}</title>
+  <style>
+    body { margin:0; padding:24px; background:#f1f5f9; font-family: Georgia, 'Times New Roman', serif; color:#0f172a; }
+    .toolbar { max-width: 980px; margin: 0 auto 14px; display:flex; gap:.6rem; justify-content:space-between; align-items:center; font-family: system-ui, -apple-system, sans-serif; }
+    .btn { background:#4338ca; color:#fff; border:none; padding:.7rem 1rem; border-radius:10px; font-weight:700; cursor:pointer; text-decoration:none; }
+    .muted { color:#475569; font-size:13px; }
+    .sheet { max-width: 980px; margin: 0 auto; background:#fff; padding:28px; border: 10px double #4338ca; box-shadow: 0 10px 30px rgba(15,23,42,.08); position:relative; overflow:hidden; }
+    .inner { border:1px solid #c7d2fe; padding:34px 34px 28px; min-height: 620px; position:relative; }
+    .watermark { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; font-size:84px; font-weight:800; color:rgba(67,56,202,0.04); transform:rotate(-24deg); letter-spacing:6px; }
+    .header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:10px; }
+    .org { text-align:center; flex:1; }
+    .org h1 { margin:0; font-size:28px; letter-spacing:.04em; text-transform:uppercase; }
+    .org p { margin:4px 0 0; font-family: system-ui, -apple-system, sans-serif; color:#475569; font-size:13px; }
+    .title { text-align:center; margin: 20px 0 8px; }
+    .title h2 { margin:0; font-size:34px; letter-spacing:.14em; color:#1e1b4b; }
+    .title p { margin:8px 0 0; font-family: system-ui, -apple-system, sans-serif; color:#475569; letter-spacing:.08em; text-transform:uppercase; font-size:12px; }
+    .rule { height:1px; background:linear-gradient(90deg, transparent, #818cf8, transparent); margin: 18px auto; max-width: 520px; }
+    .certify { text-align:center; font-size:16px; margin: 18px 0 10px; font-family: system-ui, -apple-system, sans-serif; color:#334155; }
+    .name { text-align:center; font-size:40px; font-weight:700; margin: 8px 0 10px; color:#111827; }
+    .body { text-align:center; font-size:17px; line-height:1.85; max-width: 760px; margin: 0 auto; color:#1f2937; }
+    .meta { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:14px; margin: 28px auto 10px; max-width: 760px; }
+    .meta .box { border:1px solid #e2e8f0; background:#f8fafc; border-radius:10px; padding:10px 12px; font-family: system-ui, -apple-system, sans-serif; }
+    .meta .label { font-size:11px; color:#64748b; text-transform:uppercase; letter-spacing:.05em; font-weight:700; }
+    .meta .val { margin-top:4px; font-size:14px; color:#0f172a; font-weight:600; }
+    .footer { display:flex; justify-content:space-between; align-items:flex-end; gap:24px; margin-top:34px; flex-wrap:wrap; }
+    .sigblock { text-align:center; min-width:240px; font-family: system-ui, -apple-system, sans-serif; }
+    .sigline { border-top:1px solid #64748b; margin-top:4px; padding-top:6px; font-weight:700; font-size:14px; }
+    .sigsub { font-size:12px; color:#475569; margin-top:2px; }
+    .stampblock { text-align:center; min-width:180px; }
+    .qrblock { text-align:center; font-family: system-ui, -apple-system, sans-serif; }
+    .qrblock img { width:120px; height:120px; border:1px solid #e5e7eb; border-radius:8px; padding:6px; background:#fff; }
+    .qrblock .cap { font-size:11px; color:#475569; margin-top:6px; font-weight:700; }
+    .bottom { margin-top:20px; display:flex; justify-content:space-between; gap:16px; align-items:flex-end; flex-wrap:wrap; font-family: system-ui, -apple-system, sans-serif; }
+    .certno { font-size:12px; color:#475569; }
+    .status { display:inline-block; padding:.25rem .6rem; border-radius:999px; font-weight:800; font-size:11px; background:${statusBg}; color:${statusColor}; }
+    @media print {
+      body { background:#fff; padding:0; }
+      .toolbar { display:none !important; }
+      .sheet { box-shadow:none; margin:0; max-width:none; }
+    }
+    @media (max-width: 700px) { .meta { grid-template-columns: 1fr; } .name { font-size:30px; } .title h2 { font-size:26px; } .inner { padding:20px; } }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div>
+      <div style="font-weight:800; font-family:system-ui,-apple-system,sans-serif;">Internship Completion Certificate</div>
+      <div class="muted">Use your browser's Print / Save as PDF to download this certificate.</div>
+    </div>
+    <button class="btn" onclick="window.print()">Download / Print PDF</button>
+  </div>
+  <div class="sheet">
+    <div class="inner">
+      <div class="watermark">INTERNSHIP</div>
+      <div class="header">
+        ${logo}
+        <div class="org">
+          <h1>${esc(companyName)}</h1>
+          <p>${esc(place)}</p>
+        </div>
+        <div style="width:84px"></div>
+      </div>
 
-  // QR verification block
-  L.push(qrDrawing(verifyUrl, 430, 260, 110));
-  L.push(text(430, 245, 8, 'Scan to verify', true));
-  L.push(text(360, 232, 7, 'Verification confirms this certificate record exists in InternLink.', false));
+      <div class="title">
+        <h2>CERTIFICATE OF COMPLETION</h2>
+        <p>Internship / Industrial Attachment</p>
+      </div>
+      <div class="rule"></div>
 
-  L.push(text(90, 90, 8, 'This certificate was issued through InternLink. Scan the QR code or verify using the certificate number.', false));
-  L.push(text(120, 75, 8, `Status at download: ${cert.status}. Downloaded by an authenticated user.`, false));
+      <div class="certify">This is to certify that</div>
+      <div class="name">${esc(studentName)}</div>
+      <div class="body">
+        has successfully completed an internship/industrial attachment as
+        <strong>${esc(role)}</strong> in the <strong>${esc(dept)}</strong> department at
+        <strong>${esc(companyName)}</strong>. This certificate is awarded in recognition of the student's
+        participation, conduct, and completion of the attachment period.
+      </div>
 
-  const pdf = buildPdf(L);
-  const filename = `certificate-${cert.certificateNo}.pdf`;
-  return new Response(pdf, {
+      <div class="meta">
+        <div class="box"><div class="label">Duration</div><div class="val">${esc(cert.duration)}</div></div>
+        <div class="box"><div class="label">Completion Date</div><div class="val">${esc(completion)}</div></div>
+        <div class="box"><div class="label">Date Issued</div><div class="val">${esc(issued)}</div></div>
+      </div>
+
+      ${cert.remarks ? `<div style="max-width:760px;margin:10px auto 0;font-family:system-ui,-apple-system,sans-serif;font-size:13px;color:#334155;text-align:center;"><strong>Remarks:</strong> ${esc(cert.remarks)}</div>` : ''}
+
+      <div class="footer">
+        <div class="sigblock">
+          ${signature}
+          <div class="sigline">${esc(cert.issuedByName)}</div>
+          <div class="sigsub">${esc(hrDesignation)}</div>
+          <div class="sigsub">For ${esc(companyName)}</div>
+        </div>
+
+        <div class="stampblock">
+          ${stamp}
+          <div style="font-family:system-ui,-apple-system,sans-serif;font-size:11px;color:#475569;margin-top:6px;font-weight:700;">Official Stamp</div>
+        </div>
+
+        <div class="qrblock">
+          <img src="${esc(qrSrc)}" alt="Verification QR code" />
+          <div class="cap">Scan to verify</div>
+        </div>
+      </div>
+
+      <div class="bottom">
+        <div class="certno">
+          <div><strong>Certificate No:</strong> <span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${esc(cert.certificateNo)}</span></div>
+          <div style="margin-top:4px"><strong>Verification:</strong> ${esc(verifyUrl)}</div>
+        </div>
+        <div><span class="status">${cert.status === 'VALID' ? 'VALID CERTIFICATE' : 'REVOKED'}</span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  return new Response(html, {
     status: 200,
     headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     },

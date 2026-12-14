@@ -69,8 +69,8 @@ export const POST = route(async (req) => {
     userId: app.studentId,
     type: 'CERTIFICATE_ISSUED',
     title: `Completion Certificate Issued: ${app.vacancy.company.name}`,
-    body: `${app.vacancy.company.name} issued your organization-specific Internship Completion Certificate (${certificate.certificateNo}).`,
-    link: '/student/reviews',
+    body: `${app.vacancy.company.name} issued your Internship Completion Certificate (${certificate.certificateNo}). You can view and download it in your Certificates section.`,
+    link: '/student/certificates',
   });
 
   return ok({ certificate }, 201);

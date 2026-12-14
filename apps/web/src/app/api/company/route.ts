@@ -41,14 +41,13 @@ export const PUT = route(async (req) => {
 
   let nextStatus: PublicationStatus = existing.publicationStatus as PublicationStatus;
   if (existing.publicationStatus === 'PUBLISHED') {
-    // If already published and edited, keep published if complete, or flag incomplete if required fields were cleared
-    nextStatus = completeness.isComplete ? (intent === 'READY_FOR_REVIEW' ? 'READY_FOR_REVIEW' : 'PUBLISHED') : 'INCOMPLETE';
-  } else if (intent === 'DRAFT') {
-    nextStatus = completeness.isComplete ? 'READY_FOR_REVIEW' : 'DRAFT';
-  } else if (intent === 'READY_FOR_REVIEW') {
-    nextStatus = completeness.isComplete ? 'READY_FOR_REVIEW' : 'INCOMPLETE';
+    // Keep published if still complete; if required fields were cleared, mark incomplete.
+    nextStatus = completeness.isComplete ? 'PUBLISHED' : 'INCOMPLETE';
+  } else if (completeness.isComplete) {
+    // Profile completion status updates automatically when required fields are complete.
+    nextStatus = 'READY_FOR_REVIEW';
   } else {
-    nextStatus = completeness.isComplete ? 'READY_FOR_REVIEW' : 'INCOMPLETE';
+    nextStatus = intent === 'DRAFT' ? 'DRAFT' : 'INCOMPLETE';
   }
 
   const company = await prisma.$transaction(async (tx) => {
@@ -61,6 +60,7 @@ export const PUT = route(async (req) => {
         signatureUrl: p.signatureUrl !== undefined ? (p.signatureUrl || null) : (existing as any).signatureUrl,
         stampUrl: p.stampUrl !== undefined ? (p.stampUrl || null) : (existing as any).stampUrl,
         publicationStatus: nextStatus,
+        publishedAt: nextStatus === 'PUBLISHED' && !existing.publishedAt ? new Date() : existing.publishedAt,
       },
     });
     await tx.companyPhoto.deleteMany({ where: { companyId: c.id } });

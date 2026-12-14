@@ -97,7 +97,8 @@ function CertificateForm({ applicationId, onDone }: { applicationId: string; onD
         <label htmlFor={`rem-${applicationId}`}>Remarks (optional)</label>
         <textarea id={`rem-${applicationId}`} className="input" rows={2} maxLength={1000} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
       </div>
-      <button className="btn btn-primary" disabled={busy}>{busy ? 'Issuing…' : 'Issue completion certificate'}</button>
+      <p className="hint" style={{ margin: 0 }}>Certificate will include organization name/logo, HR name, signature and stamp from Organization Profile. Confirm details before issuing.</p>
+      <button className="btn btn-primary" disabled={busy}>{busy ? 'Issuing...' : 'Issue completion certificate'}</button>
     </form>
   );
 }

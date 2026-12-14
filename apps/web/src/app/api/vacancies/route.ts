@@ -111,10 +111,12 @@ export const POST = route(async (req) => {
   const body = await readJson(req, vacancySchema);
 
   const company = await prisma.company.findUniqueOrThrow({ where: { id: s.companyId! } });
-  if (body.status === 'OPEN' && (!company.address || !company.phone)) {
+  const { computeCompanyCompletion } = await import('@internlink/shared');
+  const completeness = computeCompanyCompletion(company);
+  if (body.status === 'OPEN' && !completeness.isComplete) {
     throw new HttpError(
       409,
-      'Complete your organization address and phone under Organization Profile before publishing open vacancies',
+      `Complete your organization profile before publishing internships. Missing: ${completeness.missingFields.map((f) => f.label).join(', ')}`,
       'PROFILE_INCOMPLETE',
     );
   }

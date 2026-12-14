@@ -411,3 +411,12 @@ dialog.confirm::backdrop { background: rgba(15, 23, 42, .55); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
+
+@media print {
+
+  /* When printing evaluation, show only the selected evaluation sheet */
+  body.printing-evaluation * { visibility: hidden !important; }
+  body.printing-evaluation [data-print-target="true"],
+  body.printing-evaluation [data-print-target="true"] * { visibility: visible !important; }
+  body.printing-evaluation [data-print-target="true"] { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0; border: none !important; box-shadow: none !important; }
+}

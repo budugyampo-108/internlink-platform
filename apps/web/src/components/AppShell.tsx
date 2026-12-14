@@ -68,10 +68,11 @@ export function AppShell({ role, children }: { role: 'STUDENT' | 'COMPANY'; chil
     {
       heading: 'Attachment & University Docs',
       items: [
-        { href: '/student/intro-letter', label: 'Introductory Letter', icon: '✉️' },
-        { href: '/student/evaluations', label: 'Evaluation Report', icon: '📋' },
-        { href: '/student/reports', label: 'Weekly Progress Reports', icon: '📝' },
-        { href: '/student/attendance', label: 'Attendance', icon: '📅' },
+        { href: '/student/intro-letter', label: 'Introductory Letter', icon: '??' },
+        { href: '/student/evaluations', label: 'Evaluation Report', icon: '??' },
+        { href: '/student/certificates', label: 'Certificates', icon: '??' },
+        { href: '/student/reports', label: 'Weekly Progress Reports', icon: '??' },
+        { href: '/student/attendance', label: 'Attendance', icon: '??' },
       ],
     },
     {
@@ -116,6 +117,7 @@ export function AppShell({ role, children }: { role: 'STUDENT' | 'COMPANY'; chil
         { href: '/company/reports', label: 'Weekly Progress Reports', icon: '📝' },
         { href: '/company/attendance', label: 'Attendance Management', icon: '📅' },
         { href: '/company/evaluations', label: 'Evaluation Reports', icon: '📋' },
+        { href: '/company/certificates', label: 'Certificate Management', icon: '??' },
       ],
     },
     {
