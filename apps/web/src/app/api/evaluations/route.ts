@@ -23,7 +23,7 @@ export const GET = route(async (req) => {
     include: {
       vacancy: { select: { title: true, company: { select: { id: true, name: true } }, department: { select: { name: true } } } },
       student: { select: { fullName: true, student: { select: { studentIdNo: true, program: true, level: true } } } },
-      evaluation: { include: { universitySubmission: true } },
+      evaluation: true,
     },
   });
 

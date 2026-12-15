@@ -150,7 +150,7 @@ export function CompanyDashboard() {
                 Missing: {completeness.missingFields.map((f) => f.label).join(' · ')}
               </div>
               <div style={{ marginTop: '.5rem' }}>
-                <Link href="/company/profile" className="btn">Complete profile →</Link>
+                <Link href="/company/profile" className="btn">Complete profile</Link>
               </div>
             </div>
           )}
@@ -234,13 +234,13 @@ export function CompanyDashboard() {
           <div className="card stack">
             <h2 style={{ fontSize: '1.15rem', margin: 0 }}>Quick Actions</h2>
             <div className="row" style={{ gap: '.5rem', flexWrap: 'wrap' }}>
-              <Link href="/company/vacancies#post" className="btn btn-primary">➕ Post Opportunity</Link>
-              <Link href="/company/applications" className="btn">📥 Manage Applications</Link>
-              <Link href="/company/interns" className="btn">🎓 Interns</Link>
-              <Link href="/company/attendance" className="btn">📅 Attendance</Link>
+              <Link href="/company/vacancies#post" className="btn btn-primary">Post Opportunity</Link>
+              <Link href="/company/applications" className="btn">Manage Applications</Link>
+              <Link href="/company/interns" className="btn">Interns</Link>
+              <Link href="/company/attendance" className="btn">Attendance</Link>
               <Link href="/company/reports" className="btn">📝 Weekly Reports</Link>
-              <Link href="/company/evaluations" className="btn">📋 Evaluations</Link>
-              <Link href="/company/analytics" className="btn">📊 Analytics</Link>
+              <Link href="/company/evaluations" className="btn">Evaluations</Link>
+              <Link href="/company/analytics" className="btn">Analytics</Link>
             </div>
             {recentLogs.length > 0 && (
               <div style={{ borderTop: '1px solid var(--line)', paddingTop: '.75rem' }}>

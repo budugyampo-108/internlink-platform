@@ -1,7 +1,7 @@
 {
-  "name": "Student Internship Portal",
-  "short_name": "Internship Portal",
-  "description": "Pentecost University Student Internship & Industrial Attachment Management System",
+  "name": "InternLink",
+  "short_name": "InternLink",
+  "description": "InternLink - Student Internship & Industrial Attachment Platform",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

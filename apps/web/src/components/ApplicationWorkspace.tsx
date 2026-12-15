@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { STATUS_TRANSITIONS, type ApplicationStatus, type Role } from '@internlink/shared';
 import { api } from '@/lib/client';
@@ -30,7 +30,6 @@ type Detail = {
       } | null;
     };
     documents: {
-      introLetter: string;
       cv: string | null;
       studentId: string | null;
       acceptanceLetter: string | null;
@@ -169,8 +168,8 @@ export function ApplicationWorkspace({ applicationId, role }: { applicationId: s
           <div>
             <h1 id="app-h" style={{ fontSize: '1.5rem' }}>{a.vacancyTitle}</h1>
             <p className="muted" style={{ margin: 0 }}>
-              {a.companyName} Â· {a.departmentName}
-              {role === 'COMPANY' && ` Â· Applicant: ${a.student.fullName}`}
+              {a.companyName} • {a.departmentName}
+              {role === 'COMPANY' && ` • Applicant: ${a.student.fullName}`}
             </p>
           </div>
           <span className={`badge ${BADGE[a.status]}`}>{a.status.charAt(0) + a.status.slice(1).toLowerCase()}</span>
@@ -180,14 +179,13 @@ export function ApplicationWorkspace({ applicationId, role }: { applicationId: s
           <div className="small stack" style={{ gap: '.5rem' }}>
             {a.student.student && (
               <p style={{ margin: 0 }}>
-                <strong>Academic Details:</strong> {a.student.student.program} Â· Level {a.student.student.level} Â· {a.student.student.institution}
-                {a.student.student.studentIdNo && ` Â· ID: ${a.student.student.studentIdNo}`}
-                {a.student.student.phone && ` Â· Tel: ${a.student.student.phone}`}
+                <strong>Academic Details:</strong> {a.student.student.program} • Level {a.student.student.level} • {a.student.student.institution}
+                {a.student.student.studentIdNo && ` • ID: ${a.student.student.studentIdNo}`}
+                {a.student.student.phone && ` • Tel: ${a.student.student.phone}`}
               </p>
             )}
             {a.coverNote && <p className="muted" style={{ whiteSpace: 'pre-wrap' }}>â€œ{a.coverNote}â€</p>}
             <div className="row">
-              <a className="btn" href={`/api/documents/${a.documents.introLetter}`} target="_blank" rel="noreferrer">â¬‡ Introductory letter</a>
               {a.documents.cv && <a className="btn" href={`/api/documents/${a.documents.cv}`} target="_blank" rel="noreferrer">â¬‡ CV</a>}
               {a.documents.studentId && <a className="btn" href={`/api/documents/${a.documents.studentId}`} target="_blank" rel="noreferrer">â¬‡ Student ID</a>}
               {a.documents.acceptanceLetter && <a className="btn" href={`/api/documents/${a.documents.acceptanceLetter}`} target="_blank" rel="noreferrer">â¬‡ Acceptance Letter</a>}
@@ -203,7 +201,6 @@ export function ApplicationWorkspace({ applicationId, role }: { applicationId: s
               </div>
             )}
             <div className="row">
-              <a className="btn" href={`/api/documents/${a.documents.introLetter}`} target="_blank" rel="noreferrer">â¬‡ My Introductory Letter</a>
               {a.documents.acceptanceLetter && (
                 <a className="btn" href={`/api/documents/${a.documents.acceptanceLetter}`} target="_blank" rel="noreferrer">â¬‡ My Acceptance Letter</a>
               )}

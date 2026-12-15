@@ -52,7 +52,6 @@ export const GET = route<{ id: string }>(async (req, { params }) => {
       departmentName: app.vacancy.department.name,
       student: full.student,
       documents: {
-        introLetter: full.introLetterDocId,
         cv: full.cvDocId,
         studentId: full.studentIdDocId,
         acceptanceLetter: full.acceptanceDocId,

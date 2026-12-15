@@ -12,7 +12,6 @@ export const GET = route(async (req) => {
     applications,
     openVacancies,
     publishedOrgsCount,
-    introLettersCount,
     weeklyReportsCount,
     attendanceRecords,
     notifications,
@@ -27,7 +26,7 @@ export const GET = route(async (req) => {
       where: { studentId: s.userId },
       include: {
         vacancy: { select: { title: true, company: { select: { name: true } } } },
-        evaluation: { select: { id: true, status: true, universitySubmission: { select: { id: true } } } },
+        evaluation: { select: { id: true, status: true } },
       },
       orderBy: { updatedAt: 'desc' },
     }),
@@ -46,7 +45,6 @@ export const GET = route(async (req) => {
       orderBy: { createdAt: 'desc' },
     }),
     prisma.company.count({ where: { publicationStatus: 'PUBLISHED' } }),
-    prisma.introLetterRequest.count({ where: { studentId: s.userId } }),
     prisma.weeklyReport.count({ where: { studentId: s.userId } }),
     prisma.attendanceRecord.findMany({
       where: { application: { studentId: s.userId } },
@@ -78,13 +76,6 @@ export const GET = route(async (req) => {
 
   // Pending documents summary
   const pendingDocuments: { title: string; detail: string; link: string }[] = [];
-  if (introLettersCount === 0) {
-    pendingDocuments.push({
-      title: 'Introductory Letter',
-      detail: 'Generate or request your Pentecost University introductory letter before applying.',
-      link: '/student/intro-letter',
-    });
-  }
   for (const app of applications) {
     if (app.status === 'ACCEPTED' && !app.acceptanceDocId) {
       pendingDocuments.push({
@@ -97,13 +88,6 @@ export const GET = route(async (req) => {
       pendingDocuments.push({
         title: `Evaluation Form — ${app.vacancy.company.name}`,
         detail: 'Send your evaluation form to HR for grading.',
-        link: '/student/evaluations',
-      });
-    }
-    if (app.evaluation?.status === 'SUBMITTED' && !app.evaluation.universitySubmission) {
-      pendingDocuments.push({
-        title: `Submit Completed Evaluation — ${app.vacancy.company.name}`,
-        detail: 'Download HR’s sealed evaluation and upload it to university records.',
         link: '/student/evaluations',
       });
     }

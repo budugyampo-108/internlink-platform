@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { Role } from "@internlink/shared";
 import { api } from "@/lib/client";
-import { uploadDocument } from "@/lib/upload-client";
 import { EvaluationPanel, type EvalStudentInfo } from "@/components/EvaluationPanel";
 
 type EvalSummary = {
@@ -20,72 +19,6 @@ type Row = {
   student: { fullName: string; student: { studentIdNo: string | null; program: string; level: number } | null };
   evaluation: EvalSummary;
 };
-
-function UniversitySubmission({ applicationId, submitted }: { applicationId: string; submitted: boolean }) {
-  const [isSubmitted, setIsSubmitted] = useState(submitted);
-  const [file, setFile] = useState<File | null>(null);
-  const [notes, setNotes] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-
-  if (isSubmitted) {
-    return <div className="alert ok">This evaluation has been submitted to your university records.</div>;
-  }
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!file) return;
-    setBusy(true);
-    setErr("");
-    try {
-      const submissionDocId = await uploadDocument(file, "UNI_EVAL_SUBMISSION");
-      await api(`/api/evaluations/${applicationId}/submission`, {
-        method: "POST",
-        json: { submissionDocId, notes },
-      });
-      setIsSubmitted(true);
-    } catch (error) {
-      setErr(error instanceof Error ? error.message : "Could not submit evaluation");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form className="stack" onSubmit={submit} style={{ borderTop: "1px solid var(--line)", paddingTop: ".9rem" }}>
-      <div>
-        <strong>Submit to university records</strong>
-        <p className="small muted" style={{ margin: ".2rem 0 0" }}>
-          Upload the completed, sealed evaluation copy required by your institution.
-        </p>
-      </div>
-      {err && <div className="alert error">{err}</div>}
-      <div className="field" style={{ marginBottom: 0 }}>
-        <label htmlFor={`uni-${applicationId}`}>Evaluation copy (PDF, DOCX, PNG or JPG — max 4 MB)</label>
-        <input
-          id={`uni-${applicationId}`}
-          className="input"
-          type="file"
-          accept=".pdf,.docx,.png,.jpg,.jpeg"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-        />
-      </div>
-      <div className="field" style={{ marginBottom: 0 }}>
-        <label htmlFor={`uni-notes-${applicationId}`}>Notes for the records office (optional)</label>
-        <input
-          id={`uni-notes-${applicationId}`}
-          className="input"
-          value={notes}
-          maxLength={1000}
-          onChange={(e) => setNotes(e.target.value)}
-        />
-      </div>
-      <div>
-        <button className="btn btn-primary" disabled={!file || busy}>{busy ? "Uploading…" : "Submit to university"}</button>
-      </div>
-    </form>
-  );
-}
 
 export function EvaluationsView({ role }: { role: Role }) {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -111,7 +44,7 @@ export function EvaluationsView({ role }: { role: Role }) {
         <h1 style={{ margin: 0 }}>Evaluation Reports</h1>
         <p className="muted small" style={{ margin: ".2rem 0 0" }}>
           {role === "STUDENT"
-            ? "Send your evaluation form to HR. HR completes the official Pentecost University reporting form digitally (your details are pre-filled). After it is sealed, download/submit it to university records."
+            ? "Send your evaluation form to HR. HR completes the official Pentecost University reporting form digitally (your details are pre-filled). After it is sealed, you can download/print it for your records."
             : "Complete the official Pentecost University Internship/Attachment Reporting Form digitally for each intern. Student details are pre-filled; you score and sign off Section B & C."}
         </p>
       </div>
@@ -178,18 +111,12 @@ export function EvaluationsView({ role }: { role: Role }) {
             />
 
             {role === "STUDENT" && row.evaluation?.status === "SUBMITTED" && (
-              <UniversitySubmission applicationId={row.id} submitted={Boolean(row.evaluation.universitySubmission)} />
-            )}
-
-            {role === "STUDENT" && row.evaluation?.status === "SUBMITTED" && (
               <p className="hint" style={{ margin: 0 }}>Completed evaluation is sealed and cannot be edited.</p>
             )}
             {role === "COMPANY" && row.evaluation?.status === "REQUESTED" && (
               <p className="hint" style={{ margin: 0 }}>Evaluation requested — awaiting your completion.</p>
             )}
-            {role === "COMPANY" && row.evaluation?.universitySubmission && (
-              <p className="small muted" style={{ margin: 0 }}>Student submitted the sealed evaluation to their university records.</p>
-            )}
+
           </section>
         );
       })}

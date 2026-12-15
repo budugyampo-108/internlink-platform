@@ -24,10 +24,20 @@ export type EvalStudentInfo = {
   endDate?: string | null;
 };
 
+type CompanyBranding = {
+  name: string;
+  logoUrl: string | null;
+  signatureUrl: string | null;
+  stampUrl: string | null;
+  hrContactName: string | null;
+  hrDesignation: string | null;
+} | null;
+
 type Evaluation = {
   id: string; status: "REQUESTED" | "SUBMITTED"; locked: boolean; requestedAt: string; formDocId: string;
   scores: Record<string, number> | null; remarks: string | null; recommend: boolean | null; responseDocId: string | null;
   submittedAt: string | null; submittedByName: string | null; contentHash: string | null; integrity: "ok" | "mismatch" | "n/a";
+  companyBranding?: CompanyBranding;
 };
 
 // Official 15 performance factors (Section B) from INTERNSHIP REPORTING FORM.pdf
@@ -121,16 +131,28 @@ export function EvaluationPanel({ applicationId, role, applicationStatus, onChan
 
   function composeRemarks() {
     const lines: string[] = [];
-    lines.push("SECTION B - PERFORMANCE FACTORS (1-10):");
-    for (const f of OFFICIAL_FACTORS) lines.push(`- ${f.label}: ${factors[f.key] ?? "-"}/10`);
+    lines.push("GENERAL REMARKS");
     lines.push("");
-    lines.push("SECTION C - GENERAL REMARKS:");
-    lines.push(`Problems faced working with the student: ${problemsFaced || "N/A"}`);
-    if (problemsFaced === "YES") lines.push(`Problem details: ${problemDetails.trim() || "N/A"}`);
-    lines.push(`Strengths of student: ${strengths.trim()}`);
-    lines.push(`Area for improvement: ${improvements.trim()}`);
-    if (generalRemarks.trim()) lines.push(`Additional remarks: ${generalRemarks.trim()}`);
-    lines.push(`Name of Assessor: ${assessorName.trim()}`);
+    lines.push("Question (a): Have you faced any problems working with the person?");
+    lines.push(`Answer: ${problemsFaced || "N/A"}`);
+    if (problemsFaced === "YES") {
+      lines.push("");
+      lines.push("Question (b): If YES, please state those problems.");
+      lines.push(`Answer: ${problemDetails.trim() || "N/A"}`);
+    }
+    lines.push("");
+    lines.push("Question (c): Strengths of student.");
+    lines.push(`Answer: ${strengths.trim()}`);
+    lines.push("");
+    lines.push("Question (d): Area for improvement.");
+    lines.push(`Answer: ${improvements.trim()}`);
+    if (generalRemarks.trim()) {
+      lines.push("");
+      lines.push("Additional remarks:");
+      lines.push(`Answer: ${generalRemarks.trim()}`);
+    }
+    lines.push("");
+    lines.push(`(e) Name of Assessor: ${assessorName.trim()}`);
     if (assessorDesignation.trim()) lines.push(`Designation: ${assessorDesignation.trim()}`);
     lines.push(`Date: ${assessorDate}`);
     return lines.join("\n");
@@ -172,7 +194,7 @@ export function EvaluationPanel({ applicationId, role, applicationStatus, onChan
       <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: ".5rem" }}>
         <div>
           <h2 id="eval-h" style={{ margin: 0, fontSize: "1.2rem" }}>Internship/Attachment Reporting Form</h2>
-          <p className="small muted" style={{ margin: ".15rem 0 0" }}>Official Pentecost University format — digital fill (Section B &amp; C by HR/Supervisor).</p>
+          <p className="small muted" style={{ margin: ".15rem 0 0" }}>Official Pentecost University format - digital fill by HR/Supervisor.</p>
         </div>
         {locked ? <span className="badge lock">Submitted &amp; locked</span> : ev ? <span className="badge warn">Awaiting HR</span> : null}
       </div>
@@ -291,17 +313,42 @@ export function EvaluationPanel({ applicationId, role, applicationStatus, onChan
                   <pre style={{ whiteSpace: "pre-wrap", margin: ".4rem 0 0", font: "inherit", lineHeight: 1.7, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: ".75rem" }}>{submittedRemarks}</pre>
                 </div>
                 <p><strong>Recommended:</strong> {ev?.recommend ? "Yes" : "No"}</p>
-                {ev?.responseDocId && <p><a className="btn" href={`/api/documents/${ev.responseDocId}`} target="_blank" rel="noreferrer">Download HR copy</a></p>}
                 <div className="lockbar small muted">
                   <span>Submitted by <strong>{ev?.submittedByName ?? "HR/Supervisor"}</strong> on {fmtDate(ev?.submittedAt)}</span>
                   <span className={`badge ${ev?.integrity === "ok" ? "ok" : "danger"}`}>{ev?.integrity === "ok" ? "Integrity verified" : "Integrity check failed"}</span>
+                </div>
+                <div style={{ marginTop: "1rem", paddingTop: ".75rem", borderTop: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", gap: "1rem", alignItems: "flex-end", flexWrap: "wrap" }}>
+                  <div style={{ minWidth: 220 }}>
+                    {ev?.companyBranding?.signatureUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={ev.companyBranding.signatureUrl} alt="HR signature" style={{ maxHeight: 64, maxWidth: 220, objectFit: "contain", display: "block", marginBottom: ".25rem" }} />
+                    ) : (
+                      <div style={{ height: 56 }} />
+                    )}
+                    <div style={{ borderTop: "1px solid #64748b", paddingTop: ".3rem", fontWeight: 700 }}>
+                      {ev?.submittedByName ?? ev?.companyBranding?.hrContactName ?? "HR / Supervisor"}
+                    </div>
+                    <div className="small muted">{ev?.companyBranding?.hrDesignation || "Authorized HR / Supervisor"}</div>
+                    <div className="small muted">{ev?.companyBranding?.name || studentInfo?.companyName || "Organization"}</div>
+                  </div>
+                  <div style={{ textAlign: "center" }}>
+                    {ev?.companyBranding?.stampUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={ev.companyBranding.stampUrl} alt="Organization stamp" style={{ width: 110, height: 110, objectFit: "contain" }} />
+                    ) : (
+                      <div className="small muted" style={{ width: 110, height: 110, border: "1px dashed #cbd5e1", borderRadius: "50%", display: "grid", placeItems: "center" }}>
+                        Stamp
+                      </div>
+                    )}
+                    <div className="small muted" style={{ marginTop: ".25rem" }}>Official stamp</div>
+                  </div>
                 </div>
                 <details className="small muted"><summary>Seal (SHA-256)</summary><span className="mono">{ev?.contentHash}</span></details>
               </div>
             ) : role === "COMPANY" ? (
               <div className="stack" style={{ gap: ".75rem" }}>
                 <div className="field">
-                  <label>(a) Have you faced any problems working with the person?</label>
+                  <label><strong>Question (a):</strong> Have you faced any problems working with the person?</label>
                   <div className="row" style={{ gap: ".5rem" }}>
                     {(["YES","NO"] as const).map((v) => (
                       <label key={v} className="btn" style={problemsFaced === v ? { background: "var(--brand-soft)", borderColor: "var(--brand)" } : undefined}>
@@ -312,25 +359,25 @@ export function EvaluationPanel({ applicationId, role, applicationStatus, onChan
                 </div>
                 {problemsFaced === "YES" && (
                   <div className="field">
-                    <label htmlFor={`probdet-${applicationId}`}>(b) If YES, please state those problems</label>
+                    <label htmlFor={`probdet-${applicationId}`}><strong>Question (b):</strong> If YES, please state those problems</label>
                     <textarea id={`probdet-${applicationId}`} className="input" rows={3} value={problemDetails} onChange={(e) => setProblemDetails(e.target.value)} />
                   </div>
                 )}
                 <div className="field">
-                  <label htmlFor={`strengths-${applicationId}`}>(c) Strengths of student *</label>
+                  <label htmlFor={`strengths-${applicationId}`}><strong>Question (c):</strong> Strengths of student *</label>
                   <textarea id={`strengths-${applicationId}`} className="input" rows={3} value={strengths} onChange={(e) => setStrengths(e.target.value)} required />
                 </div>
                 <div className="field">
-                  <label htmlFor={`improve-${applicationId}`}>(d) Area for improvement *</label>
+                  <label htmlFor={`improve-${applicationId}`}><strong>Question (d):</strong> Area for improvement *</label>
                   <textarea id={`improve-${applicationId}`} className="input" rows={3} value={improvements} onChange={(e) => setImprovements(e.target.value)} required />
                 </div>
                 <div className="field">
-                  <label htmlFor={`genrem-${applicationId}`}>Additional remarks (optional)</label>
+                  <label htmlFor={`genrem-${applicationId}`}><strong>Additional remarks</strong> (optional)</label>
                   <textarea id={`genrem-${applicationId}`} className="input" rows={3} value={generalRemarks} onChange={(e) => setGeneralRemarks(e.target.value)} />
                 </div>
                 <div className="form-grid">
                   <div className="field">
-                    <label htmlFor={`assessor-${applicationId}`}>(e) Name of Assessor *</label>
+                    <label htmlFor={`assessor-${applicationId}`}><strong>(e) Name of Assessor *</strong></label>
                     <input id={`assessor-${applicationId}`} className="input" value={assessorName} onChange={(e) => setAssessorName(e.target.value)} required />
                   </div>
                   <div className="field">
@@ -393,7 +440,6 @@ export function EvaluationPanel({ applicationId, role, applicationStatus, onChan
           >
             Download / Print Official Evaluation (PDF)
           </button>
-          {ev.responseDocId && <a className="btn" href={`/api/documents/${ev.responseDocId}`} target="_blank" rel="noreferrer">Download HR Uploaded Copy</a>}
         </div>
       )}
     </section>

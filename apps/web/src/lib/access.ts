@@ -31,7 +31,15 @@ export async function canReadDocument(docId: string, s: Session): Promise<boolea
   const doc = await prisma.document.findUnique({ where: { id: docId } });
   if (!doc) return false;
   if (doc.ownerId === s.userId) return true;
-  if (doc.kind === 'COMPANY_PHOTO' || doc.kind === 'COMPANY_LOGO' || doc.kind === 'PROFILE_PHOTO') return true;
+  if (
+    doc.kind === 'COMPANY_PHOTO' ||
+    doc.kind === 'COMPANY_LOGO' ||
+    doc.kind === 'COMPANY_SIGNATURE' ||
+    doc.kind === 'COMPANY_STAMP' ||
+    doc.kind === 'PROFILE_PHOTO'
+  ) {
+    return true;
+  }
 
   if (s.role === 'COMPANY' && s.companyId) {
     // Allow other HR members of the same company to view company registration doc
@@ -47,7 +55,6 @@ export async function canReadDocument(docId: string, s: Session): Promise<boolea
       where: {
         vacancy: { companyId: s.companyId },
         OR: [
-          { introLetterDocId: docId },
           { cvDocId: docId },
           { studentIdDocId: docId },
           { acceptanceDocId: docId },

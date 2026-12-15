@@ -16,8 +16,7 @@ const DOC: Rule = {
 };
 const IMG: Rule = { mimes: ['image/png', 'image/jpeg'], exts: ['png', 'jpg', 'jpeg'] };
 
-export const KIND_RULES: Record<DocumentKind, Rule> = {
-  INTRO_LETTER: DOC,
+export const KIND_RULES: Partial<Record<DocumentKind, Rule>> & Record<string, Rule> = {
   CV: DOC,
   STUDENT_ID: IMG,
   EVAL_FORM: DOC,
@@ -30,8 +29,6 @@ export const KIND_RULES: Record<DocumentKind, Rule> = {
   COMPANY_REG_DOC: DOC,
   WEEKLY_REPORT_ATTACHMENT: DOC,
   PROFILE_PHOTO: IMG,
-  ISSUED_INTRO_LETTER: DOC,
-  UNI_EVAL_SUBMISSION: DOC,
   CERTIFICATE_PDF: DOC,
 };
 
@@ -55,6 +52,7 @@ export type CheckedFile = {
 
 export async function validateUpload(file: File, kind: DocumentKind): Promise<CheckedFile> {
   const rule = KIND_RULES[kind];
+  if (!rule) throw new HttpError(400, 'Unsupported document kind', 'FILE_TYPE');
   if (file.size === 0) throw new HttpError(400, 'The file is empty', 'VALIDATION');
   if (file.size > MAX_UPLOAD_BYTES) throw new HttpError(413, 'File is too large (max 4 MB)', 'FILE_TOO_LARGE');
 

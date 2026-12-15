@@ -11,7 +11,7 @@ type V = {
   company: { name: string; overview: string; culture: string; address: string; digitalAddress: string; phone: string; website: string | null; linkedin: string | null; twitter: string | null; instagram: string | null; facebook: string | null; photos: { id: string; url: string }[] };
 };
 
-async function upload(file: File, kind: "INTRO_LETTER" | "CV" | "STUDENT_ID") {
+async function upload(file: File, kind: "CV" | "STUDENT_ID") {
   if (file.size > 4 * 1024 * 1024) throw new Error(`${file.name} is larger than 4 MB`);
   const form = new FormData();
   form.set("file", file); form.set("kind", kind);
@@ -27,7 +27,6 @@ export function ApplyForm({ vacancyId }: { vacancyId: string }) {
   const [portfolioUrl, setPortfolioUrl] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [letter, setLetter] = useState<File | null>(null);
   const [cv, setCv] = useState<File | null>(null);
   const [sid, setSid] = useState<File | null>(null);
 
@@ -40,18 +39,16 @@ export function ApplyForm({ vacancyId }: { vacancyId: string }) {
 
   const req: ApplicantRequirements = applicantRequirementsSchema.parse(v.applicantRequirements);
   const c = v.company;
-  const ready = Boolean(letter) && (!req.cv || cv) && (!req.studentId || sid) && (!req.coverNote || coverNote.trim()) && (!req.availability || (from && to)) && (!req.portfolio || portfolioUrl);
+  const ready = (!req.cv || cv) && (!req.studentId || sid) && (!req.coverNote || coverNote.trim()) && (!req.availability || (from && to)) && (!req.portfolio || portfolioUrl);
 
   async function submit() {
-    if (!letter) { setError("Please upload your introductory letter before submitting."); return; }
     setBusy(true); setError("");
     try {
-      const introLetterDocId = await upload(letter, "INTRO_LETTER");
       const cvDocId = cv ? await upload(cv, "CV") : undefined;
       const studentIdDocId = sid ? await upload(sid, "STUDENT_ID") : undefined;
       const r = await api<{ application: { id: string } }>("/api/applications", {
         method: "POST",
-        json: { vacancyId, coverNote: coverNote || undefined, portfolioUrl: portfolioUrl || undefined, availableFrom: from || undefined, availableTo: to || undefined, introLetterDocId, cvDocId, studentIdDocId },
+        json: { vacancyId, coverNote: coverNote || undefined, portfolioUrl: portfolioUrl || undefined, availableFrom: from || undefined, availableTo: to || undefined, cvDocId, studentIdDocId },
       });
       window.location.assign(`/student/applications/${r.application.id}`);
     } catch (e) {
@@ -66,7 +63,7 @@ export function ApplyForm({ vacancyId }: { vacancyId: string }) {
     <div className="grid-2">
       <section className="card stack" aria-labelledby="co">
         <h1 id="co" style={{ fontSize: "1.5rem" }}>{v.title}</h1>
-        <p className="muted">{c.name} ? {v.department.name} ? {v.slots - v.slotsFilled} slot(s) left</p>
+        <p className="muted">{c.name}  · {v.department.name} · {v.slots - v.slotsFilled} slot(s) left</p>
         <p>{v.description}</p>
         <div className="row" style={{ gap: ".35rem" }}>{v.requiredSkills.map((s) => <span key={s} className="chip">{s}</span>)}</div>
         <h2 style={{ fontSize: "1.1rem" }}>About {c.name}</h2>
@@ -80,14 +77,9 @@ export function ApplyForm({ vacancyId }: { vacancyId: string }) {
       <form className="card" onSubmit={(e) => { e.preventDefault(); if (ready) setConfirm(true); }} aria-labelledby="ap">
         <h2 id="ap">Apply</h2>
         <p className="hint">This company asks for the items marked <strong>required</strong>.</p>
-        <div className="alert info" style={{ marginBottom: "1rem" }}>
-          <strong>Introductory letter required:</strong> Obtain your letter physically from Pentecost University or via your official school email, then upload it here. You cannot submit an application without it.
-        </div>
         {error && <div className="alert error" role="alert" style={{ marginBottom: "1rem" }}>{error}</div>}
 
-        <div className="field"><label htmlFor="letter">Internship introductory letter <em>(required)</em></label>
-          <input id="letter" className="input" type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" required onChange={(e) => setLetter(e.target.files?.[0] ?? null)} /><span className="hint">Upload the official letter issued by Pentecost University. PDF recommended (also DOCX, PNG, JPG) ? max 4 MB.</span></div>
-        {req.cv && <div className="field"><label htmlFor="cv">CV / r?sum? <em>(required)</em></label><input id="cv" className="input" type="file" accept=".pdf,.docx" onChange={(e) => setCv(e.target.files?.[0] ?? null)} /></div>}
+        {req.cv && <div className="field"><label htmlFor="cv">CV / résumé <em>(required)</em></label><input id="cv" className="input" type="file" accept=".pdf,.docx" onChange={(e) => setCv(e.target.files?.[0] ?? null)} /></div>}
         {req.studentId && <div className="field"><label htmlFor="sid">Student ID photo <em>(required)</em></label><input id="sid" className="input" type="file" accept=".png,.jpg,.jpeg" onChange={(e) => setSid(e.target.files?.[0] ?? null)} /></div>}
         {req.availability && (
           <div className="row" style={{ alignItems: "flex-start" }}>
@@ -101,7 +93,7 @@ export function ApplyForm({ vacancyId }: { vacancyId: string }) {
         <button className="btn btn-primary btn-lg" style={{ width: "100%" }} disabled={!ready || busy}>Review &amp; submit</button>
 
         <ConfirmDialog open={confirm} title={`Apply to ${c.name}?`} confirmLabel="Submit application" busy={busy} onConfirm={submit} onCancel={() => setConfirm(false)}>
-          Your documents (including your introductory letter) will be uploaded and visible to {c.name}'s HR team.
+          Your application and any uploaded documents will be visible to {c.name}&apos;s HR team.
         </ConfirmDialog>
       </form>
     </div>

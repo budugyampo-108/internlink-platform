@@ -20,7 +20,7 @@ type Intern = {
       phone: string | null;
     } | null;
   };
-  evaluation: { status: string; universitySubmission: { id: string } | null } | null;
+  evaluation: { status: string } | null;
   certificate: { id: string; certificateNo: string; issuedAt: string; status?: 'VALID' | 'REVOKED' } | null;
   review: { id: string; overallRating: number } | null;
 };

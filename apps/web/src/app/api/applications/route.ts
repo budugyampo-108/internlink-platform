@@ -47,7 +47,7 @@ export const GET = route(async (req) => {
           },
         },
       },
-      evaluation: { select: { status: true, universitySubmission: { select: { id: true } } } },
+      evaluation: { select: { status: true } },
       certificate: { select: { id: true, certificateNo: true, issuedAt: true, status: true } },
       review: { select: { id: true, overallRating: true } },
     },
@@ -88,8 +88,7 @@ export const POST = route(async (req) => {
   }
 
   // Referenced documents must be the student's own, and of the right kind.
-  const wanted: [string | undefined, 'INTRO_LETTER' | 'CV' | 'STUDENT_ID'][] = [
-    [body.introLetterDocId, 'INTRO_LETTER'],
+  const wanted: [string | undefined, 'CV' | 'STUDENT_ID'][] = [
     [body.cvDocId, 'CV'],
     [body.studentIdDocId, 'STUDENT_ID'],
   ];
@@ -112,7 +111,7 @@ export const POST = route(async (req) => {
     await notifyCompanyMembers(vacancy.company.id, {
       type: 'APPLICATION_SUBMITTED',
       title: `New Application: ${vacancy.title}`,
-      body: `${studentUser?.fullName ?? 'A student'} submitted an application with their introductory letter.`,
+      body: `${studentUser?.fullName ?? 'A student'} submitted an application for ${vacancy.title}.`,
       link: `/company/applications/${application.id}`,
     });
   }

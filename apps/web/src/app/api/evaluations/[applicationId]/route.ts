@@ -20,7 +20,6 @@ export const GET = route<{ applicationId: string }>(async (req, { params }) => {
 
   const e = await prisma.evaluation.findUnique({
     where: { applicationId: app.id },
-    include: { universitySubmission: true },
   });
   if (!e) return ok({ evaluation: null, applicationStatus: app.status });
 
@@ -45,6 +44,11 @@ export const GET = route<{ applicationId: string }>(async (req, { params }) => {
     integrity = expected === e.contentHash ? 'ok' : 'mismatch';
   }
 
+  const company = await prisma.company.findUnique({
+    where: { id: app.vacancy.companyId },
+    select: { name: true, logoUrl: true, signatureUrl: true, stampUrl: true, hrContactName: true, hrDesignation: true },
+  });
+
   return ok({
     applicationStatus: app.status,
     evaluation: {
@@ -61,7 +65,7 @@ export const GET = route<{ applicationId: string }>(async (req, { params }) => {
       submittedByName,
       contentHash: e.contentHash,
       integrity,
-      universitySubmission: e.universitySubmission,
+      companyBranding: company,
     },
   });
 });

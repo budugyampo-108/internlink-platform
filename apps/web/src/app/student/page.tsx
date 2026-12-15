@@ -194,7 +194,7 @@ export default function StudentDashboardPage() {
         <section className="card stack">
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <h2 style={{ fontSize: '1.15rem', margin: 0 }}>Pending Documents &amp; Actions</h2>
-            <Link href="/student/intro-letter" className="small">Intro Letter →</Link>
+            
           </div>
           {pendingDocuments.length === 0 ? (
             <p className="muted small">All required internship documents are up to date.</p>

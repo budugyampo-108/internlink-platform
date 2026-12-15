@@ -64,7 +64,6 @@ export const DOCUMENT_KINDS = [
   'WEEKLY_REPORT_ATTACHMENT',
   'PROFILE_PHOTO',
   'ISSUED_INTRO_LETTER',
-  'UNI_EVAL_SUBMISSION',
   'CERTIFICATE_PDF',
 ] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
@@ -79,7 +78,6 @@ export const UPLOAD_PERMISSIONS: Record<Role, DocumentKind[]> = {
     'ACCEPTANCE_LETTER',
     'WEEKLY_REPORT_ATTACHMENT',
     'PROFILE_PHOTO',
-    'UNI_EVAL_SUBMISSION',
   ],
   COMPANY: [
     'COMPANY_PHOTO',
@@ -99,7 +97,6 @@ export const ATTENDANCE_STATUSES = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'] as c
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 
 export const INTRO_LETTER_STATUSES = ['DRAFT', 'REQUESTED', 'ISSUED'] as const;
-export type IntroLetterStatus = (typeof INTRO_LETTER_STATUSES)[number];
 
 export const EVALUATION_CRITERIA = [
   { key: 'punctuality', label: 'Punctuality & attendance' },
@@ -528,8 +525,7 @@ export const applicationCreateSchema = z
     portfolioUrl: optionalUrl,
     availableFrom: z.coerce.date().optional(),
     availableTo: z.coerce.date().optional(),
-    introLetterDocId: cuid,
-    cvDocId: cuid.optional(),
+      cvDocId: cuid.optional(),
     studentIdDocId: cuid.optional(),
     status: z.enum(['DRAFT', 'SUBMITTED']).default('SUBMITTED'),
   })
@@ -549,17 +545,6 @@ export const messageSchema = z.object({ body: safeText(2000, 1) }).strict();
 
 /* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Pentecost University Workflows â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
-export const introLetterRequestSchema = z
-  .object({
-    targetCompany: safeText(150, 2),
-    targetDepartment: safeText(120).default(''),
-    targetAddress: safeText(250).default(''),
-    purpose: safeText(200).default('Industrial Attachment / Internship'),
-    duration: safeText(80).default('8â€“12 Weeks'),
-    status: z.enum(['DRAFT', 'REQUESTED', 'ISSUED']).default('REQUESTED'),
-    issuedDocId: cuid.optional(),
-  })
-  .strict();
 
 export const weeklyReportCreateSchema = z
   .object({
@@ -625,12 +610,6 @@ export const certificateCreateSchema = z
   })
   .strict();
 
-export const evaluationSubmissionSchema = z
-  .object({
-    submissionDocId: cuid,
-    notes: safeText(1000).default(''),
-  })
-  .strict();
 
 /* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Evaluation (locked workflow) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 

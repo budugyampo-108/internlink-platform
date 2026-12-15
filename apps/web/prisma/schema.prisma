@@ -64,7 +64,6 @@ enum DocumentKind {
   WEEKLY_REPORT_ATTACHMENT
   PROFILE_PHOTO
   ISSUED_INTRO_LETTER
-  UNI_EVAL_SUBMISSION
   CERTIFICATE_PDF
 }
 
@@ -86,11 +85,6 @@ enum CertificateStatus {
   REVOKED
 }
 
-enum IntroLetterStatus {
-  DRAFT
-  REQUESTED
-  ISSUED
-}
 
 /* ───────────── Identity ───────────── */
 
@@ -114,8 +108,6 @@ model User {
   applications          Application[]          @relation("StudentApplications")
   messages              Message[]
   savedVacancies        SavedVacancy[]
-  introLetterRequests   IntroLetterRequest[]
-  evaluationSubmissions EvaluationSubmission[]
   weeklyReports         WeeklyReport[]
   notifications         Notification[]
   reviews               InternshipReview[]
@@ -305,7 +297,6 @@ model Application {
   portfolioUrl     String?
   availableFrom    DateTime?
   availableTo      DateTime?
-  introLetterDocId String
   cvDocId          String?
   studentIdDocId   String?
   acceptanceDocId  String?
@@ -342,23 +333,6 @@ model Message {
 
 /* ───────────── Pentecost University Introductory Letters ───────────── */
 
-model IntroLetterRequest {
-  id               String            @id @default(cuid())
-  studentId        String
-  targetCompany    String
-  targetDepartment String            @default("")
-  targetAddress    String            @default("")
-  purpose          String            @default("Industrial Attachment / Internship")
-  duration         String            @default("8–12 Weeks")
-  status           IntroLetterStatus @default(DRAFT)
-  issuedDocId      String?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
-  student          User              @relation(fields: [studentId], references: [id], onDelete: Cascade)
-
-  @@index([studentId, createdAt])
-}
-
 /* ───────────── Locked post-attachment evaluation ───────────── */
 
 model Evaluation {
@@ -378,20 +352,6 @@ model Evaluation {
   contentHash   String? // SHA-256 over canonical payload → tamper evidence
 
   application          Application           @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  universitySubmission EvaluationSubmission?
-}
-
-model EvaluationSubmission {
-  id              String     @id @default(cuid())
-  evaluationId    String     @unique
-  studentId       String
-  submissionDocId String
-  notes           String     @default("")
-  submittedAt     DateTime   @default(now())
-  evaluation      Evaluation @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
-  student         User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
-
-  @@index([studentId])
 }
 
 /* ───────────── Monitoring: Weekly Reports & Attendance ───────────── */
